@@ -9,13 +9,13 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "/static/icons/icon-192.svg",
+      "src": "/static/icons/icon-192.svg?v=5",
       "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/static/icons/icon-512.svg",
+      "src": "/static/icons/icon-512.svg?v=5",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any"
