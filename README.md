@@ -23,7 +23,9 @@
   <a href=".github/SUPPORT.md">Get help</a>
 </p>
 
-![The download queue in dark mode with two active transfers and a third waiting for a slot](docs/images/queue.png)
+[![Download Manager on desktop and mobile, switching from Amber to Ocean](docs/images/studio.gif)](docs/images/studio.mp4)
+
+<p align="center"><a href="docs/images/studio.mp4">Full HD video</a> · <a href="docs/images/queue.png">View the queue at full size</a> · <a href="docs/images/mark.svg">SVG logo</a></p>
 
 ## From a link to your library
 
