@@ -1,4 +1,4 @@
-const CACHE_NAME = "dm-v4.0.0-brand3";
+const CACHE_NAME = "dm-v4.0.0-brand2";
 const PRECACHE = [
   "/static/js/feedback.js", "/static/css/feedback.css",
   "/",
