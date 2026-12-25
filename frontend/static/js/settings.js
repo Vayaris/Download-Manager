@@ -1731,6 +1731,17 @@ async function checkForUpdate() {
       return;
     }
 
+    if (res.container) {
+      document.getElementById("btn-do-update").classList.add("hidden");
+      document.getElementById("update-info").classList.remove("hidden");
+      document.getElementById("update-changelog").textContent = translate4(
+        "Sur l’hôte Docker, lancez docker compose pull puis docker compose up -d.",
+        "On the Docker host, run docker compose pull followed by docker compose up -d."
+      );
+      setUpdateBadge(res.update_available ? "error" : "ok",
+        res.update_available ? t("update_available", { v: res.latest }) : t("update_uptodate"));
+      return;
+    }
     if (res.update_available) {
       incidents("update");
       setUpdateBadge("error", t("update_available", { v: res.latest }));

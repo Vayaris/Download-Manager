@@ -1,0 +1,27 @@
+services:
+  download-manager:
+    image: ${DM_IMAGE:-ghcr.io/vayaris/download-manager:latest}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - "${DM_BIND:-127.0.0.1}:${DM_PORT:-40320}:40320"
+    volumes:
+      - type: bind
+        source: ${DM_CONFIG_DIR:-./config}
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DM_DOWNLOAD_DIR:-./downloads}
+        target: /downloads
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
