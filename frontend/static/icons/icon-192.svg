@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="dm-icon-gradient" x1="96" y1="64" x2="416" y2="448" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#0f766e"/>
-      <stop offset="1" stop-color="#123c69"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="96" fill="url(#dm-icon-gradient)"/>
-  <g transform="translate(256,256) scale(8)" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-    <polyline points="7 10 12 15 17 10"/>
-    <line x1="12" y1="15" x2="12" y2="3"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#ad542f"/><path d="M22 18h25a32 32 0 0 1 0 64H22V56l11 11v4h14a21 21 0 0 0 0-42H33v12H22Z" fill="#fff5df"/><path d="M28 34v20m-11-9 11 11 11-11" fill="none" stroke="#fff5df" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>

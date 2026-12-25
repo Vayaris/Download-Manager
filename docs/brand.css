@@ -1,0 +1,5 @@
+:root { --md-primary-fg-color:#914425; --md-accent-fg-color:#a44c27; --md-text-font:system-ui; }
+[data-md-color-scheme=default]{--md-default-bg-color:#fffdf9;}
+[data-md-color-scheme=slate]{--md-default-bg-color:#191815;--md-typeset-a-color:#f1aa7e;--md-accent-fg-color:#ffd1aa;}
+.md-typeset img { max-height: 48rem; border-radius:.6rem; }
+.md-typeset h1 { font-weight:700; letter-spacing:-.03em; color:var(--md-default-fg-color); }

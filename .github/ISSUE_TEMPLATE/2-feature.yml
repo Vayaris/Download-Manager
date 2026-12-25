@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic examples. Remove keys, cookies, file names, URLs containing tokens and private paths. Report security issues privately."
+  - type: textarea
+    id: details
+    attributes:
+      label: Use case, proposed behavior and alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional redacted logs or sample screenshots

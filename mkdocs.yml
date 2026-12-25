@@ -1,0 +1,31 @@
+site_name: Download Manager
+site_url: https://vayaris.github.io/Download-Manager/
+repo_url: https://github.com/Vayaris/Download-Manager
+repo_name: Vayaris/Download-Manager
+theme:
+  name: material
+  font: false
+  logo: images/mark.svg
+  favicon: images/mark.svg
+  features: [navigation.top, navigation.footer, content.code.copy]
+  palette:
+    - scheme: default
+      primary: custom
+      toggle: {icon: material/weather-night, name: Switch to dark mode}
+    - scheme: slate
+      primary: custom
+      toggle: {icon: material/weather-sunny, name: Switch to light mode}
+extra_css: [brand.css]
+markdown_extensions: [attr_list, tables, pymdownx.superfences]
+nav:
+  - Start here: index.md
+  - Linux installation: install.md
+  - Interface tour: gallery.md
+  - Downloads and storage: downloads.md
+  - Media and integrations: integrations.md
+  - Administration: admin.md
+  - Troubleshooting: troubleshooting.md
+  - Development:
+      - Architecture and API: architecture.md
+      - Contributing: contributing.md
+      - Validation: validation.md
