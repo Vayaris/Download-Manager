@@ -29,3 +29,7 @@ nav:
       - Architecture and API: architecture.md
       - Contributing: contributing.md
       - Validation: validation.md
+  - Project:
+      - Release notes: changelog.md
+      - Earlier versions: history.md
+      - Roadmap: roadmap.md

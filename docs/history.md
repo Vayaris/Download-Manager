@@ -1,6 +1,6 @@
 # Download Manager · Earlier versions
 
-[Current guide](README.md) · [GitHub releases](https://github.com/Vayaris/Download-Manager/releases)
+[Current guide](index.md) · [GitHub releases](https://github.com/Vayaris/Download-Manager/releases)
 
 This English guide consolidates the older READMEs and release notes. Each version links to its original source snapshot. Some snapshots contain French documentation. Historical commands and dependency versions may be obsolete.
 
@@ -12,7 +12,7 @@ This English guide consolidates the older READMEs and release notes. Each versio
 
 **3.x** — Open Settings to choose a palette, display mode or download limit. The limit uses MiB/s. Interface priority can temporarily reserve bandwidth for uncached folder scans. Direct YouTube downloads use separate tools. Version 3.0.2 fixed installation across filesystems.
 
-Before upgrading, back up configuration, the SQLite database and aria2 session privately. Follow the [current update guide](README.md#updates) for supported installations.
+Before upgrading, back up configuration, the SQLite database and aria2 session privately. Follow the [current update guide](admin.md#updates) for supported installations.
 
 ## Release archive
 

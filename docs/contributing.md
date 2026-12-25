@@ -19,7 +19,7 @@ npx playwright install --with-deps chromium
 npx playwright test
 ```
 
-For documentation, install `docs-requirements.txt` in a separate virtual environment and run `python -m mkdocs build --strict`. Keep the architecture and contributing guides in sync with their copies in docs.
+For documentation, install `.github/docs-requirements.txt` in a separate virtual environment and run `python -m mkdocs build --strict`.
 
 ## Review checklist
 

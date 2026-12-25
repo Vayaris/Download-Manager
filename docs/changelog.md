@@ -28,4 +28,4 @@
 - Review up to 50 grouped events per browser without file names or links. Opening the bell marks events as read. Browser notifications require permission and a secure context.
 - Redact sensitive details in diagnostics. English and French remain available throughout the app.
 
-[Earlier releases](HISTORY.md)
+[Earlier releases](history.md)
