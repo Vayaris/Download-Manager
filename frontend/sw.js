@@ -1,16 +1,17 @@
-const CACHE_NAME = "dm-v3.0.1";
+const CACHE_NAME = "dm-v4.0.0";
 const PRECACHE = [
+  "/static/js/feedback.js", "/static/css/feedback.css",
   "/",
   "/plex-page",
   "/settings-page",
-  "/static/css/style.css",
+  "/static/fonts/manrope-latin.woff2",
+  "/static/fonts/ibm-plex-mono-400-latin.woff2",
+  "/static/css/style.css?v=56",
   "/static/css/style-modern.css",
   "/static/css/style-v3.css",
   "/static/js/appearance-bootstrap.js",
-  "/static/js/app.js",
+  "/static/js/navigation.js?v=1", "/static/js/app.js?v=54",
   "/static/js/youtube.js",
-  "/static/js/plex.js",
-  "/static/js/settings.js",
   "/static/js/websocket.js",
   "/static/js/theme.js",
   "/static/js/filebrowser.js",

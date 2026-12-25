@@ -88,7 +88,7 @@ class V112Tests(unittest.IsolatedAsyncioTestCase):
         conflict_types = [{entry["type"] for entry in item["conflicts"]} for item in result["items"]]
         self.assertIn("active", conflict_types[0])
         self.assertIn("batch_duplicate", conflict_types[1])
-        self.assertIn("history", conflict_types[2])
+        self.assertEqual(set(), conflict_types[2])
         self.assertIn("destination", conflict_types[3])
 
     async def test_preflight_can_skip_only_existing_file_conflicts(self):
@@ -150,6 +150,7 @@ class V112Tests(unittest.IsolatedAsyncioTestCase):
 
         config = queue_manager.get_config()
         config["downloads"]["existing_file_check_enabled"] = False
+        config["downloads"]["allowed_paths"] = [str(self.root)]
         manager = queue_manager.QueueManager()
         with (
             patch.object(queue_manager, "get_config", return_value=config),

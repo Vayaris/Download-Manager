@@ -1,0 +1,27 @@
+<main class="settings-wrap plex-page-wrap">
+    <div class="settings-header">
+      <div>
+        <div class="plex-title-line">
+          <h1 data-media-page-title="1" data-i18n="plex_page_title">Plex libraries</h1>
+          <span id="plex-server-meta" class="plex-server-meta"></span>
+        </div>
+        <p data-media-page-subtitle="1" data-i18n="plex_page_subtitle">Refresh Plex libraries after adding media.</p>
+      </div>
+      <span class="conn-badge unknown" id="plex-page-status-badge">
+        <span class="b-dot"></span>
+        <span id="plex-page-status-text" data-i18n="settings_not_checked">Not checked</span>
+      </span>
+    </div>
+
+    <section class="settings-card">
+      <div class="plex-page-toolbar">
+        <input id="plex-search" type="search" class="form-input plex-search" data-i18n-placeholder="plex_search_placeholder" placeholder="Search a library...">
+        <div class="plex-page-toolbar-actions">
+          <span id="plex-page-count" class="plex-count-pill">0 / 0</span>
+          <button class="btn btn-sm" onclick="loadPlexPage()" data-i18n="plex_btn_refresh_list">Refresh list</button>
+          <a class="btn btn-sm" href="/settings-page" data-media-settings-link="1" data-i18n="plex_open_settings">Plex settings</a>
+        </div>
+      </div>
+      <div id="plex-page-libraries" class="plex-libraries"></div>
+    </section>
+  </main>

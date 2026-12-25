@@ -14,7 +14,8 @@ _SECRET_PATTERNS = (
 
 
 def _redact(value) -> str:
-    text = str(value or "")
+    text = re.sub(r"(?i)(?:https?://|magnet:\?)[^\s]+", "[link]", str(value or ""))
+    text = re.sub(r"(?i)(?:cookie|authorization|x-plex-token)\s*:[^\r\n]+", "[redacted]", text)
     for pattern in _SECRET_PATTERNS:
         text = pattern.sub(lambda match: f"{match.group(1)}=[redacted]" if match.lastindex == 2 else "[redacted]", text)
     return text[:1000]

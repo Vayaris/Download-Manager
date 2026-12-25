@@ -1,8 +1,7 @@
 [Unit]
 Description=Download Manager
 After=network-online.target download-manager-aria2.service
-Wants=network-online.target
-Requires=download-manager-aria2.service
+Wants=network-online.target download-manager-aria2.service
 StartLimitIntervalSec=60
 StartLimitBurst=5
 

@@ -105,12 +105,18 @@ class Aria2Service:
             await self._client.aclose()
         self._client = None
 
-    async def add_uri(self, url: str, destination: str, filename: Optional[str] = None, split: int = 1) -> str:
+    async def add_uri(self, url: str, destination: str, filename: Optional[str] = None, split: int = 1, resume: bool = False, gid=None, validator=None) -> str:
         options: Dict[str, str] = {
             "dir": destination,
-            "continue": "true",
-            "allow-overwrite": "true",
+            "continue": "true" if resume else "false",
+            "allow-overwrite": "false",
+            "always-resume": "true",
+            "auto-file-renaming": "false",
         }
+        if validator:
+            options["header"] = ["If-Match: " + validator]
+        if gid:
+            options["gid"] = gid
         if filename:
             options["out"] = filename
         if split > 1:

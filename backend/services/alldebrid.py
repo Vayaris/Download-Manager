@@ -9,6 +9,15 @@ ALLDEBRID_API = "https://api.alldebrid.com"
 AGENT = "download-manager"
 
 
+class SizedLink(str):
+    """String-compatible source carrying optional provider metadata."""
+    def __new__(cls, url, size=0):
+        obj = super().__new__(cls, url)
+        value = str(size)
+        obj.byte_count = int(value) if value.isascii() and value.isdigit() and len(value) <= 18 else 0
+        return obj
+
+
 class AllDebridError(Exception):
     def __init__(self, code: str, message: str):
         self.code = str(code or "ALLDEBRID_ERROR")
@@ -85,7 +94,7 @@ class AllDebridService:
             if isinstance(link, dict):
                 link = link.get("link")
             if link:
-                return str(link)
+                return SizedLink(str(link), data.get("filesize", 0))
 
             streams = [stream for stream in data.get("streams", []) if isinstance(stream, dict) and stream.get("id")]
             if streams:
@@ -266,7 +275,7 @@ class AllDebridService:
             if isinstance(node, dict):
                 if "l" in node and node["l"]:
                     if not (skip_nfo and self._is_nfo_node(node)):
-                        links.append(node["l"])
+                        links.append(SizedLink(node["l"], node.get("s", node.get("size", 0))))
                 if "e" in node:
                     self._extract_links(node["e"], links, skip_nfo=skip_nfo)
 

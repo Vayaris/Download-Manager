@@ -5,7 +5,7 @@
 // Values now read directly from input fields
 
 // API helper — delegates to shared apiFetch from api.js
-const API = apiFetch;
+
 
 // ---- AllDebrid connection badge ----
 
@@ -143,7 +143,7 @@ async function loadYouTubeStatus() {
 }
 
 async function installYouTubeDependencies() {
-  if (!confirm(t("settings_youtube_install_confirm"))) return;
+  if (!await dmConfirm(t("settings_youtube_install_confirm"))) return;
   try {
     let status = await API.post("/api/settings/youtube/install", {});
     renderYouTubeStatus(status);
@@ -185,7 +185,7 @@ async function uploadYouTubeCookies() {
 }
 
 async function deleteYouTubeCookies() {
-  if (!confirm(t("settings_youtube_cookies_delete_confirm"))) return;
+  if (!await dmConfirm(t("settings_youtube_cookies_delete_confirm"))) return;
   try {
     await API.del("/api/settings/youtube/cookies");
     const input = document.getElementById("youtube-cookies-file");
@@ -216,9 +216,9 @@ async function saveYouTubeSettings() {
 
 // ---- Other settings ----
 
-function confirmExistingFileCheck(enabled) {
+async function confirmExistingFileCheck(enabled) {
   if (enabled || window._existingFileCheckEnabled === false) return true;
-  return confirm(t("settings_existing_file_check_confirm"));
+  return await dmConfirm(t("settings_existing_file_check_confirm"));
 }
 
 async function saveDownloadSettings() {
@@ -235,7 +235,7 @@ async function saveDownloadSettings() {
   const existingFileCheck = document.getElementById("existing-file-check-enabled").checked;
   const dest = document.getElementById("default-dest").value.trim() || undefined;
 
-  if (!confirmExistingFileCheck(existingFileCheck)) return;
+  if (!await confirmExistingFileCheck(existingFileCheck)) return;
 
   // Clamp input values visually
   document.getElementById("simultaneous-input").value = simultaneous;
@@ -807,7 +807,7 @@ async function signalVerify() {
 }
 
 async function signalReset() {
-  if (!confirm(t("signal_reset_confirm"))) return;
+  if (!await dmConfirm(t("signal_reset_confirm"))) return;
   const host   = document.getElementById("signal-host")?.value.trim() || "localhost";
   const port   = parseInt(document.getElementById("signal-port")?.value.trim()) || 8080;
   const number = document.getElementById("signal-from")?.value.trim() || "";
@@ -1108,7 +1108,7 @@ async function saveSettings() {
   const retryDelayRaw = parseInt(document.getElementById("retry-delay-input").value);
   const stalledTimeoutRaw = parseInt(document.getElementById("stalled-timeout-input").value);
   const existingFileCheck = document.getElementById("existing-file-check-enabled").checked;
-  if (!confirmExistingFileCheck(existingFileCheck)) {
+  if (!await confirmExistingFileCheck(existingFileCheck)) {
     resultEl.textContent = "";
     return;
   }
@@ -1139,7 +1139,7 @@ async function saveSettings() {
   try {
     const result = await API.put("/api/settings/", payload);
     window._existingFileCheckEnabled = existingFileCheck;
-    await saveMedia();
+    if ([...pendingFields.keys()].some(el => el.closest("[data-category]")?.dataset.category === "media")) await saveMedia();
     if (newAllDebridKey) {
       window._alldebridKeyConfigured = true;
       document.getElementById("alldebrid-key").value = "";
@@ -1148,6 +1148,7 @@ async function saveSettings() {
     document.getElementById("jellyfin-token").value = "";
     await refreshAllDebridHosts();
     await loadMediaSettings();
+    pendingFields.clear(); updateDirtyBar();
     resultEl.textContent = t("settings_saved");
     resultEl.className = "inline-result ok";
     showToast(
@@ -1165,107 +1166,6 @@ async function saveSettings() {
   }
 }
 
-// ---- Toast ----
-
-let _toastTimer = null;
-function showToast(msg, type = "ok") {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.className = `toast ${type}`;
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
-}
-
-// ---- Auth check for settings page ----
-
-async function checkSettingsAuth() {
-  try {
-    const status = await fetch("/api/auth/status").then(r => r.json());
-
-    if (!status.admin_exists) {
-      window.location.href = "/";
-      return false;
-    }
-
-    const check = await fetch("/api/settings/", { credentials: "same-origin" });
-    if (check.status === 401) {
-      showSettingsLogin();
-      return false;
-    }
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-function showSettingsLogin() {
-  document.getElementById("login-modal").classList.remove("hidden");
-  document.getElementById("login-form").classList.remove("hidden");
-  document.getElementById("otp-group").classList.add("hidden");
-  document.getElementById("login-otp").value = "";
-  document.getElementById("login-error").classList.add("hidden");
-}
-
-let _settingsOtpRequired = false;
-
-async function doSettingsLogin() {
-  const username = document.getElementById("login-username").value;
-  const password = document.getElementById("login-password").value;
-  const otpCode  = document.getElementById("login-otp").value.trim();
-  const errEl    = document.getElementById("login-error");
-
-  errEl.classList.add("hidden");
-
-  const body = { username, password };
-  if (_settingsOtpRequired && otpCode) {
-    body.otp_code = otpCode;
-  }
-
-  try {
-    const resp = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!resp.ok) {
-      const data = await resp.json();
-      errEl.textContent = data.detail || t("settings_login_invalid");
-      errEl.classList.remove("hidden");
-      if (_settingsOtpRequired) {
-        document.getElementById("login-otp").value = "";
-        document.getElementById("login-otp").focus();
-      }
-      return;
-    }
-    const data = await resp.json();
-
-    if (data.otp_required) {
-      _settingsOtpRequired = true;
-      document.getElementById("otp-group").classList.remove("hidden");
-      document.getElementById("login-otp").value = "";
-      document.getElementById("login-otp").focus();
-      return;
-    }
-
-    _settingsOtpRequired = false;
-    localStorage.removeItem("dm_token");
-    API.token = "";
-    document.getElementById("login-modal").classList.add("hidden");
-    bootSettings();
-  } catch {
-    errEl.textContent = t("settings_login_server_error");
-    errEl.classList.remove("hidden");
-  }
-}
-
-// Enter key support for login
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !document.getElementById("login-modal").classList.contains("hidden")) {
-    doSettingsLogin();
-  }
-});
-
-// ============================================================
 //  SMB / Network Shares
 // ============================================================
 
@@ -1358,7 +1258,7 @@ async function smbToggle(name, action) {
 }
 
 async function smbDelete(name) {
-  if (!confirm(t("smb_confirm_delete") + " \"" + name + "\"?")) return;
+  if (!await dmConfirm(t("smb_confirm_delete") + " \"" + name + "\"?")) return;
   try {
     await API.del(`/api/smb/${name}`);
     showToast(t("smb_deleted"), "ok");
@@ -1434,6 +1334,95 @@ async function storageRemove(path) {
   }
 }
 
+const pendingFields = new Map();
+const translate4 = (fr,en) => getLang()==="fr" ? fr : en;
+function updateDirtyBar(){
+  const footer=document.querySelector(".settings-footer");
+  if(!footer) return;
+  footer.hidden=!pendingFields.size;
+  const categories=new Set([...pendingFields.keys()].map(el=>el.closest("[data-category]")?.dataset.category));
+  document.getElementById("dirty-sections").textContent=[...categories].filter(Boolean).map(k=>t("v3_"+k)).join(" · ");
+}
+function trackSettings(e){
+  const el=e.target;
+  const card=el.closest(".settings-card[data-category]");
+  if(!card || !el.matches("input,textarea,select") || el.type==="file" || !["downloads","alldebrid","youtube","notifications","media"].includes(card.dataset.category))return;
+  if(el.type==="number"){
+    el.setAttribute("aria-invalid",String(!el.validity.valid));
+    el.title=translate4("Valeur autorisée","Allowed range")+" · "+(el.min||"0")+" – "+(el.max||"∞");
+  }
+  const value=el.type==="checkbox"?el.checked:el.value;
+  if(e.type==="focusin" && !pendingFields.has(el))el._baseline=value;
+  if(e.type==="focusin")return;
+  if(value===el._baseline)pendingFields.delete(el);
+  else pendingFields.set(el,true);
+  updateDirtyBar();
+}
+for(const event of ["focusin","change","input"])document.addEventListener(event,trackSettings);
+window.addEventListener("beforeunload",e=>{if(pendingFields.size && !window.dmSessionEnded){e.preventDefault();e.returnValue="";}});
+function initTools4(){
+  for(const [key,value] of Object.entries({"simultaneous-input":3,"speed-limit":0,"max-retries-input":3,"retry-delay-input":5,"stalled-timeout-input":3})){
+    const input=document.getElementById(key);
+    if(!input || input.dataset.resetBound)continue;
+    input.dataset.resetBound="1";
+    const reset=document.createElement("button");
+    reset.className="btn";
+    reset.type="button";
+    reset.textContent="↺ "+value;
+    reset.title=translate4("Rétablir la valeur par défaut","Restore default")+" · "+value;
+    reset.setAttribute("aria-label",reset.title);
+    reset.onclick=()=>{input.focus();input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));};
+    input.after(reset);
+  }
+  const id=k=>document.getElementById(k), tr=translate4;
+  id("cancel-settings").textContent=tr("Annuler","Cancel");
+  id("cancel-settings").onclick=()=>{pendingFields.clear();location.reload()};
+  const button=id("notify4");
+  function paint(){
+    button.textContent=localStorage.getItem("dm4Notify")==="on"?tr("Désactiver les notifications","Disable notifications"):tr("Activer les notifications du navigateur","Enable browser notifications");
+    id("notify4-hint").textContent=tr("Fin de file, erreurs et rétablissement. Gardez la page des téléchargements ouverte.","Queue completion, errors and recovery. Keep the downloads page open.");
+    if(!window.isSecureContext || !window.Notification){
+      button.disabled=true;
+      id("notify4-hint").textContent=tr("HTTPS ou localhost et un navigateur compatible sont nécessaires.","Requires HTTPS or localhost and a supported browser.");
+    }
+  }
+  button.onclick=async()=>{
+    const enabled=localStorage.getItem("dm4Notify")!=="on" && await Notification.requestPermission()==="granted";
+    localStorage.setItem("dm4Notify",enabled?"on":"off");paint();
+    if(Notification.permission==="denied")showToast(tr("Autorisation refusée","Permission denied"),"error");
+  };
+  paint();
+  id("backup-title").textContent=tr("Sauvegarde portable","Portable backup");
+  id("backup-history").textContent=tr("Inclure l’historique sans liens","Include history without URLs");
+  id("backup-export").textContent=tr("Exporter","Export");
+  id("backup-import").textContent=tr("Restaurer","Restore");
+  id("backup-note").textContent=tr("Réglages de téléchargement, apparence et favoris. Contient des chemins privés. Aucun identifiant.","Download settings, appearance and favorites. Includes private paths. No credentials.");
+  id("backup-export").onclick=async()=>{
+    try{
+      const data=await API.get("/api/settings/backup?history="+id("include-history").checked);
+      data.appearance={mode:localStorage.getItem("dm_theme_mode"),palette:localStorage.getItem("dm_palette")};
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+      a.download="download-manager-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    }catch(e){showToast(e.message,"error")}
+  };
+  id("backup-import").onclick=()=>id("backup-file").click();
+  id("backup-file").onchange=async e=>{
+    const f=e.target.files[0];e.target.value="";
+    if(!f)return;
+    try{
+      if(pendingFields.size || f.size>16000000)throw Error(tr("Modifications en attente ou fichier trop volumineux","Unsaved changes or file too large"));
+      const data=JSON.parse(await f.text()), appearance=data.appearance;delete data.appearance;
+      const preview=await API.post("/api/settings/restore",data);
+      if(!await dmConfirm(tr("Remplacer les réglages et favoris, fusionner l’historique ?","Replace settings and favorites, merge history?")+" "+JSON.stringify(preview)))return;
+      await API.post("/api/settings/restore?confirm=true",data);
+      if(["light","dark","system"].includes(appearance?.mode))localStorage.setItem("dm_theme_mode",appearance.mode);
+      if(["ambre","ocean","foret"].includes(appearance?.palette))localStorage.setItem("dm_palette",appearance.palette);
+      location.reload();
+    }catch(err){showToast(err.message,"error")}
+  };
+}
+initTools4();
 // ---- Boot ----
 
 function initSettingsSections() {
@@ -1444,6 +1433,7 @@ function initSettingsSections() {
   nav.innerHTML = categories.map(category => `<a href="#${category}" data-category-link="${category}">${t('v3_' + category)}</a>`).join('');
   select.innerHTML = categories.map(category => `<option value="${category}">${t('v3_' + category)}</option>`).join('');
   function showCategory() {
+    if(location.pathname!=="/settings-page")return;
     const aliases = {plex: 'media', 'media-settings': 'media', smb: 'storage', updates: 'diagnostics'};
     const requested = location.hash.slice(1);
     const category = aliases[requested] || (categories.includes(requested) ? requested : 'appearance');
@@ -1454,13 +1444,13 @@ function initSettingsSections() {
       if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
     select.value = category;
-    document.querySelector(".settings-footer").hidden = ["appearance", "account"].includes(category);
+    updateDirtyBar();
   }
   select.addEventListener('change', () => { location.hash = select.value; });
-  window.addEventListener('hashchange', showCategory);
+  window.addEventListener('dm-category', showCategory);
   showCategory();
   syncAppearanceControls();
-  setInterval(() => { if (document.visibilityState === 'visible' && select.value === 'downloads') loadSpeedLimitStatus(); }, 3000);
+  setInterval(() => { if (location.pathname==='/settings-page' && document.visibilityState === 'visible' && select.value === 'downloads') loadSpeedLimitStatus(); }, 3000);
 }
 
 function initInlineHelpDismiss() {
@@ -1537,7 +1527,7 @@ async function bootSettings() {
     } catch {}
 
     // Show account button if auth is enabled
-    if (typeof initAccountButton === "function") initAccountButton();
+
 
     // Load SMB shares
     await smbLoad();
@@ -1546,7 +1536,7 @@ async function bootSettings() {
     await loadStorage();
 
     // Load Plex configuration
-    await loadPlexSettings();
+    if(![...pendingFields.keys()].some(el=>el.closest("[data-category]")?.dataset.category==="media"))await loadPlexSettings();
 
     // Load runtime diagnostics
     await loadDiagnostics();
@@ -1691,7 +1681,7 @@ async function loadDiagnostics() {
 }
 
 async function clearDiagnosticEvents() {
-  if (!confirm(getLang() === "fr" ? "Effacer le journal de diagnostic ?" : "Clear the diagnostic event log?")) return;
+  if (!await dmConfirm(getLang() === "fr" ? "Effacer le journal de diagnostic ?" : "Clear the diagnostic event log?")) return;
   try {
     await API.del("/api/settings/diagnostics/events");
     await loadDiagnostics();
@@ -1742,6 +1732,7 @@ async function checkForUpdate() {
     }
 
     if (res.update_available) {
+      incidents("update");
       setUpdateBadge("error", t("update_available", { v: res.latest }));
       document.getElementById("btn-do-update").classList.remove("hidden");
       document.getElementById("btn-do-update").textContent = t("update_btn_prefix") + res.latest;
@@ -1827,10 +1818,3 @@ async function performUpdate() {
     btn.textContent = origText;
   }
 }
-
-// ---- Boot ----
-
-(async () => {
-  const authed = await checkSettingsAuth();
-  if (authed) bootSettings();
-})();

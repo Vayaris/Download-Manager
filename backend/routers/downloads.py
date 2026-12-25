@@ -36,7 +36,7 @@ async def list_downloads(request: Request, _=Depends(get_current_user)):
             "SELECT * FROM downloads ORDER BY position ASC, created_at ASC"
         )
         rows = await cursor.fetchall()
-        return [dict(r) for r in rows]
+        return [{k:r[k] for k in r.keys() if k not in ("resume_tag","volume_id")} for r in rows]
 
 
 @router.get("/snapshot")
@@ -271,7 +271,9 @@ async def commit_submission(
         if action == "download" and disk_conflict and not decision.confirm_overwrite:
             raise HTTPException(status_code=409, detail="Explicit overwrite confirmation is required")
         if action == "replace":
-            await apply_replacement(item, _qm(request))
+            if not disk_conflict:
+                raise HTTPException(409, "No existing file to replace")
+            await apply_replacement({**item, "conflicts":[c for c in item["conflicts"] if c["type"]=="destination"]}, _qm(request))
         selected.append((item, action, bool(decision and decision.confirm_overwrite)))
 
     if not selected:
@@ -340,7 +342,8 @@ async def _resolve_pending_conflicts(db, rows, body: DuplicateResolutionRequest)
         # Validate the complete batch before deleting the first existing file.
         for row in rows:
             target = Path(row["target_path"] or "")
-            if target.is_file() and not _path_allowed(target):
+            if (target.is_symlink() or target.parent.resolve()!=Path(row["destination"]).resolve()
+                    or target.name!=row["name"] or (target.is_file() and not _path_allowed(target))):
                 raise HTTPException(status_code=403, detail="Duplicate path cannot be replaced safely")
 
     now = datetime.now(timezone.utc).isoformat()
@@ -550,6 +553,8 @@ async def delete_history_item(
         name = item["name"] or ""
         if dest and name:
             file_path = Path(dest) / name
+            if Path(name).name != name or file_path.is_symlink() or file_path.parent.resolve()!=Path(dest).resolve():
+                raise HTTPException(403,"Unsafe file path")
             resolved = file_path.resolve()
 
             # Security: ensure path is within allowed_paths or default_destination

@@ -251,6 +251,7 @@ async function acctDisableOTP() {
 // ---- Logout ----
 
 async function acctLogout() {
+  window.dmSessionEnded=true;
   try { await _acctPost("/api/auth/logout", {}); } catch {}
   localStorage.removeItem("dm_token");
   if (typeof API !== "undefined") API.token = "";

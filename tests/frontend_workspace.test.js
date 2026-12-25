@@ -101,9 +101,19 @@ test("late duplicate dialog can apply one explicit action to displayed conflicts
 });
 
 test("settings expose an explicit existing-file protection switch", () => {
-  const html = fs.readFileSync("frontend/settings.html", "utf8");
+  const html = fs.readFileSync("frontend/static/views/settings.html", "utf8");
   const settings = fs.readFileSync("frontend/static/js/settings.js", "utf8");
   assert.match(html, /id="existing-file-check-enabled" checked/);
   assert.match(settings, /existing_file_check_enabled: existingFileCheck/);
   assert.match(settings, /settings_existing_file_check_confirm/);
+});
+test("two workers estimate all ten queued files without mixing batches", () => {
+  const files = Array.from({length:10}, (_,i)=>({package_id:"A", status:i<2?"downloading":"pending", size:i<8?5*2**30:0}));
+  const m=utils.computeQueueMetrics(files,[]);
+  assert.equal(m.remaining/(50*2**20),1024);
+  assert.equal(m.estimated,2);
+  assert.equal(m.known,8);
+  files[9].package_id="B";
+  files[0].downloaded=2**30;
+  assert.equal(utils.computeQueueMetrics(files,[]).remaining,44*2**30);
 });

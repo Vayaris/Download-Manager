@@ -2,13 +2,41 @@
 
 Self-hosted download manager powered by **FastAPI**, **aria2** and **AllDebrid**. It provides a responsive web/PWA interface for direct links, magnets and `.torrent` files, with real-time queue updates and optional Plex or Jellyfin library refreshes.
 
-Current release: **v3.0.3**.
-
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![aria2](https://img.shields.io/badge/aria2-Download_Engine-blue)
 ![PWA](https://img.shields.io/badge/PWA-Installable-0f766e?logo=pwa&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
+
+**[v4.0.0](https://github.com/Vayaris/Download-Manager/releases/tag/v4.0.0)** · [Install](#install) · [Configuration](#configuration) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [Earlier versions](HISTORY.md)
+
+## What’s new in v4.0.0
+
+### Queue and recovery
+
+- See remaining time for the whole queue and each batch, including files waiting for a free slot. When sizes are missing, the estimate can use the median of at least two comparable files in the batch. Blocked transfers are excluded. Estimates never authorize a file operation.
+- Keep other jobs moving when a disk is missing, full or read-only. Check mounts, permissions and reservations per volume, then retry storage checks every 15 seconds. For nonstandard mount points, list absolute paths in `downloads.required_mounts`.
+- Reconcile aria2 tasks after a restart, preserve manual pauses and report recovery results. Transient engine delays no longer immediately trigger a failure alert.
+- Retry stalled transfers with increasing delays (1×, 3×, 6×, 12× and 60× the configured delay, capped at one hour). Refresh source links when possible.
+
+### File protection
+
+- Retry a transfer that never created a file without an unnecessary overwrite prompt. For a real conflict, keep both files or explicitly confirm replacement.
+- Remove identified partial files when cancelling an incomplete transfer. Protect ambiguous files. Reopening an incomplete transfer requires range support, a matching strong validator and its aria2 control file.
+- Check completed aria2 output on disk. A matching size does not establish content integrity.
+
+### Performance and navigation
+
+- Switch between Downloads, media libraries and Settings without reloading the document. Views load on demand and share a live connection. Browser history, form drafts and scroll position survive navigation.
+- Reduce font changes during page loads. Improve notification icon contrast and alignment in light and dark modes. Find Services under Settings → Diagnostics.
+- New installations enable adaptive interface priority by default. Existing users can opt in to reserve up to 20% of a configured aria2 speed limit during repeated slow folder scans. Capacity returns in five-point steps. Direct YouTube transfers keep their own settings.
+
+### Settings and privacy
+
+- Track unsaved edits and export portable preferences, appearance, favorites and optional history summaries from Settings → Diagnostics. Import replaces favorites and merges history summaries.
+- Exports omit credentials, cookies and source URLs. **Paths and names can still be private.** Keep a separate backup of your database and configuration.
+- Review up to 50 grouped events per browser without file names or links. Opening the bell marks events as read. Browser notifications require permission and a secure context.
+- Redact sensitive details in diagnostics. English and French remain available throughout the app.
 
 ## Highlights
 
@@ -153,7 +181,7 @@ downloads:
   simultaneous: 3
   download_segments: 1
   speed_limit: 0
-  priority_interface_enabled: false
+  priority_interface_enabled: true
   max_retries: 3
   retry_delay_seconds: 5
   skip_nfo_files: true
@@ -178,7 +206,7 @@ Important ranges and behavior:
 | `download_segments` | `1` to `16` | Connections per file |
 | `speed_limit` | `0` or MiB/s | Aggregate local aria2 limit; `0` is unlimited |
 | `max_retries` | `0` to `20` | Captured when a new download is created |
-| `retry_delay_seconds` | `0` to `3600` | Delay between attempts |
+| `retry_delay_seconds` | `0` to `3600` | Base delay for progressive retries |
 | `existing_file_check_enabled` | `true` or `false` | Protect existing destination files; disabling it permits overwrite without another prompt |
 | `stalled_timeout_hours` | `0` to `168` | No-progress timeout; `0` disables the watchdog |
 | `youtube.max_concurrent` | `1` to `4` | Concurrent direct yt-dlp workers; default `2` |
@@ -277,17 +305,3 @@ The modern interface uses desktop sidebar navigation, a full-width layout, and s
 ## License
 
 MIT
-
-## Version 3
-
-Settings now use nine categories with fragment links and browser back/forward navigation. Unsaved fields stay mounted when changing categories. Appearance preferences apply before first paint, migrate the legacy light/dark choice and follow OS changes in System mode.
-
-`downloads.priority_interface_enabled` is off by default. With a positive global aria2 limit, uncached folder exploration temporarily applies 80% of that limit. Five seconds after the last scan finishes, the effective limit increases by five percentage points every five seconds. The saved limit is never overwritten; unlimited aria2 and the direct YouTube engine keep their existing behavior. Values remain binary MiB/s (Mio/s in French).
-
-Filesystem exploration, including path resolution and permissions, runs in two dedicated workers. Concurrent requests for one path share a scan. At most eight distinct scans can be pending; slow scans retain their slot until they actually finish. The API returns a loading response after 600 ms, while the browser cancels obsolete requests and polls the shared result. Successful listings are cached for ten seconds. Runtime diagnostics expose pending scans and scan duration separately from API responsiveness.
-
-The v2.2.4 media permissions and completed-sidecar fix remains included. Version 3 was validated with isolated test data and reviewed on an existing installation.
-
-Version 3 also updates the pinned cryptography, PyJWT and urllib3 dependencies after the dependency audit on v2.2.4 reported newly published advisories. Dependency upgrades were validated in a separate runtime.
-
-Aria2 receives the configured cap at startup, before resuming saved transfers. Download Manager periodically verifies the global cap and reapplies it after an engine restart. Recovery steps are reported as an intentional reserve instead of a limit mismatch. Newly created destination folders inherit 0755; existing destination permissions and private state/log directories remain protected.

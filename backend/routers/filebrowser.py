@@ -246,7 +246,7 @@ async def _run_scan(key, path, generation, cfg):
         return {"path": path, "directories": [], "breadcrumbs": [], "parent": None,
                 "selectable": False, "error": str(exc)}
     finally:
-        interface_priority.end()
+        interface_priority.end(locals().get("payload", {}).get("scan_seconds", 0))
         _browse_inflight.pop(key, None)
         _browse_started.pop(key, None)
 

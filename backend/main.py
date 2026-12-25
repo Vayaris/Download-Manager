@@ -18,7 +18,7 @@ from database import init_db
 from services.queue_manager import QueueManager
 from services.diagnostics import record_event_nowait
 from routers import downloads, settings, runtime, filebrowser, torrents, youtube, smb as smb_router
-from routers import auth as auth_router
+from routers import auth as auth_router, portable
 
 BASE_DIR = Path(__file__).parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
@@ -170,6 +170,7 @@ if _cors_origins:
 
 app.include_router(downloads.router, prefix="/api/downloads", tags=["downloads"])
 app.include_router(settings.router,  prefix="/api/settings",  tags=["settings"])
+app.include_router(portable.router, prefix="/api/settings", tags=["settings"])
 app.include_router(runtime.router,   prefix="/api/settings",  tags=["runtime"])
 app.include_router(filebrowser.router, prefix="/api/files",   tags=["files"])
 app.include_router(auth_router.router, prefix="/api/auth",    tags=["auth"])

@@ -119,6 +119,8 @@ def _load_unlocked() -> dict:
         with open(CONFIG_PATH, "r") as f:
             loaded = yaml.safe_load(f) or {}
     cfg = _deep_merge(copy.deepcopy(DEFAULT_CONFIG), loaded)
+    if mtime_ns is None:
+        cfg["downloads"].update(priority_interface_enabled=True, priority_decided=True)
     if not cfg["auth"].get("jwt_secret"):
         cfg["auth"]["jwt_secret"] = secrets.token_hex(32)
         _write_unlocked(cfg)

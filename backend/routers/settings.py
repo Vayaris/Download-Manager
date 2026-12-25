@@ -174,6 +174,7 @@ async def get_settings(_=Depends(get_current_user)):
         "allowed_paths": cfg["downloads"]["allowed_paths"],
         "download_segments": cfg["downloads"].get("download_segments", 1),
         "speed_limit": cfg["downloads"].get("speed_limit", 0),
+        "priority_prompt": not (cfg["downloads"].get("priority_decided") or cfg["downloads"].get("priority_interface_enabled")),
         "priority_interface_enabled": cfg["downloads"].get("priority_interface_enabled", False),
         "max_retries": cfg["downloads"].get("max_retries", 3),
         "retry_delay_seconds": cfg["downloads"].get("retry_delay_seconds", 5),
@@ -260,6 +261,8 @@ async def update_settings(body: SettingsUpdate, _=Depends(get_current_user)):
         for key, value in updates.items():
             if value is not None:
                 downloads_cfg[key] = value
+        if body.priority_interface_enabled is not None:
+            downloads_cfg["priority_decided"] = True
         if body.alldebrid_api_key is not None:
             alldebrid_cfg["api_key"] = body.alldebrid_api_key.strip()
         if body.alldebrid_enabled is not None:

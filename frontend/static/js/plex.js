@@ -1,22 +1,3 @@
-// ============================================================
-//  Plex library refresh page
-// ============================================================
-
-const API = apiFetch;
-API._handleUnauth = showPlexLogin;
-
-let _toastTimer = null;
-let _plexOtpRequired = false;
-
-function showToast(msg, type = "ok") {
-  const el = document.getElementById("toast");
-  if (!el) return;
-  el.textContent = msg;
-  el.className = `toast ${type}`;
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
-}
-
 function setPlexPageBadge(state, text) {
   const badge = document.getElementById("plex-page-status-badge");
   const label = document.getElementById("plex-page-status-text");
@@ -331,7 +312,7 @@ function renderPlexPage(data) {
 async function loadPlexPage() {
   setPlexPageBadge("checking", t("settings_checking"));
   const list = document.getElementById("plex-page-libraries");
-  if (list) list.innerHTML = `<p class="form-hint">${escHtml(t("plex_page_loading"))}</p>`;
+  if (list && !list.children.length) list.innerHTML = `<p class="form-hint">${escHtml(t("plex_page_loading"))}</p>`;
   try {
     const data = await API.get("/api/settings/media");
     if (data && data.enabled && data.connected) {
@@ -517,95 +498,3 @@ async function cancelPlexFavoriteDrag(event) {
     await loadPlexPage();
   }
 }
-
-async function checkPlexAuth() {
-  try {
-    const status = await fetch("/api/auth/status").then(r => r.json());
-    if (!status.admin_exists) {
-      window.location.href = "/";
-      return false;
-    }
-
-    const check = await fetch("/api/settings/media", { credentials: "same-origin" });
-    if (check.status === 401) {
-      showPlexLogin();
-      return false;
-    }
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-function showPlexLogin() {
-  document.getElementById("login-modal").classList.remove("hidden");
-  document.getElementById("login-form").classList.remove("hidden");
-  document.getElementById("otp-group").classList.add("hidden");
-  document.getElementById("login-otp").value = "";
-  document.getElementById("login-error").classList.add("hidden");
-}
-
-async function doPlexLogin() {
-  const username = document.getElementById("login-username").value;
-  const password = document.getElementById("login-password").value;
-  const otpCode = document.getElementById("login-otp").value.trim();
-  const errEl = document.getElementById("login-error");
-
-  errEl.classList.add("hidden");
-
-  const body = { username, password };
-  if (_plexOtpRequired && otpCode) body.otp_code = otpCode;
-
-  try {
-    const resp = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!resp.ok) {
-      const data = await resp.json();
-      errEl.textContent = data.detail || t("settings_login_invalid");
-      errEl.classList.remove("hidden");
-      if (_plexOtpRequired) {
-        document.getElementById("login-otp").value = "";
-        document.getElementById("login-otp").focus();
-      }
-      return;
-    }
-    const data = await resp.json();
-
-    if (data.otp_required) {
-      _plexOtpRequired = true;
-      document.getElementById("otp-group").classList.remove("hidden");
-      document.getElementById("login-otp").value = "";
-      document.getElementById("login-otp").focus();
-      return;
-    }
-
-    _plexOtpRequired = false;
-    localStorage.removeItem("dm_token");
-    API.token = "";
-    document.getElementById("login-modal").classList.add("hidden");
-    bootPlexPage();
-  } catch {
-    errEl.textContent = t("settings_login_server_error");
-    errEl.classList.remove("hidden");
-  }
-}
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !document.getElementById("login-modal").classList.contains("hidden")) {
-    doPlexLogin();
-  }
-});
-
-async function bootPlexPage() {
-  if (typeof initI18n === "function") initI18n();
-  if (typeof initAccountButton === "function") initAccountButton();
-  initPlexPageEvents();
-  const authed = await checkPlexAuth();
-  if (!authed) return;
-  await loadPlexPage();
-}
-
-bootPlexPage();

@@ -1,0 +1,62 @@
+.dm-dialog{border:1px solid var(--border);background:var(--surface,#222);color:var(--text);border-radius:16px;padding:24px;width:min(440px,92vw);max-height:85dvh;margin:auto;box-shadow:0 20px 70px #0003}
+.dm-dialog::backdrop{background:#0007}
+.dm-dialog h3{margin:0 0 16px;font-size:1.1rem}
+.dm-dialog p,.dm-dialog ol{line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;padding:0;margin:12px 0 22px}
+.dm-dialog footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dm-dialog .dm-danger{background:#ac3029;color:white;border-color:#ac3029}
+.dm-events li{list-style:none;padding:10px 0;border-bottom:1px solid var(--border)}
+.dm-events small{display:block;opacity:.8}
+.dm-bell{position:relative;display:grid;place-items:center;min-height:36px;min-width:36px;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:10px;cursor:pointer}
+.dm-bell sup:not(:empty){position:absolute;top:-6px;right:-5px;padding:3px 5px;border-radius:12px;background:var(--accent);color:var(--surface);font-size:11px}
+.dm-note{font-size:.77rem;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
+.dm-note details{margin:4px 0}
+.dm-note summary{cursor:pointer}
+.dm-dialog button:focus-visible,.dm-bell:focus-visible,.btn-act:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input[aria-invalid=true]{outline:2px solid #be4642}
+#dl-tbody .file-name{font-weight:600;line-height:1.5}
+#dl-tbody .cell-name{gap:4px}
+#dl-tbody .progress-track{height:6px;border-radius:6px}
+#dl-tbody .row-actions{gap:5px}
+@media(max-width:760px){.dm-dialog{padding:18px}.dm-dialog button,.row-actions button{min-height:40px}.mobile-nav .dm-bell{border:0}}
+
+.mobile-nav .dm-bell{flex:0 0 34px;padding:0;min-width:30px}
+
+#dl-tbody .badge-error,.pkg-downloads .badge-error{background:color-mix(in srgb,#4188cc 14%,transparent);color:var(--text)}
+.badge-error .b-dot{background:#4188cc}
+.badge-storage_wait .b-dot{background:#d48635}
+
+/* The navigation rail stays dark in both appearance modes. */
+.dm-bell sup:empty { display: none; }
+.dm-bell svg { display: block; }
+html[data-ui-style="modern"] .dm-bell {
+  color: #aaa8a1;
+  border-color: rgba(255,255,255,.10);
+  background: rgba(255,255,255,.04);
+}
+html[data-ui-style="modern"] .dm-bell:hover,
+html[data-ui-style="modern"] .dm-bell:focus-visible {
+  color: #fff;
+  border-color: rgba(255,255,255,.18);
+  background: rgba(255,255,255,.09);
+}
+html[data-ui-style="modern"] .dm-bell sup:not(:empty) {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.2;
+}
+@media (min-width:769px) {
+  html[data-ui-style="modern"] .header-right { gap: 10px; }
+  html[data-ui-style="modern"] .header-right :is(.btn-account,.theme-toggle,.dm-bell) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+.mobile-nav .dm-bell { justify-content: center; }

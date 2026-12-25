@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -52,7 +53,8 @@ async def get_runtime_status(request: Request, _=Depends(get_current_user)):
         await asyncio.wait_for(aria2.get_global_option(), timeout=2)
         aria2_ok = True
     except Exception:
-        aria2_ok = False
+        last = getattr(queue_manager, "_last_rpc_success", None)
+        aria2_ok = isinstance(last, (int, float)) and time.monotonic() - last < 10
 
     return {
         "ok": bool(queue.get("running")) and aria2_ok and not queue.get("last_tick_error"),

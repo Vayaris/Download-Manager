@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import os
@@ -166,18 +167,16 @@ async def _detect_conflicts(
     torrent = await cursor.fetchone()
     if torrent:
         item["conflicts"].append({"type": "active_torrent", "id": torrent["id"], "name": torrent["name"], "destination": torrent["destination"]})
-    cursor = await db.execute(
-        """SELECT id, name, destination FROM history
-           WHERE status = 'complete' AND (source_key = ? OR url = ? OR (destination = ? AND name = ?)) LIMIT 1""",
-        (key, item.get("value", ""), destination, item["display_name"]),
-    )
-    history = await cursor.fetchone()
-    if history:
-        item["conflicts"].append({"type": "history", "id": history["id"], "name": history["name"], "destination": history["destination"]})
     name = inferred_name(item.get("value", ""))
     if name and check_existing_files:
         target = Path(destination) / name
-        if target.is_file():
+        if await asyncio.to_thread(target.is_file):
+            if await asyncio.to_thread(Path(str(target)+".aria2").is_file):
+                partial = await (await db.execute(
+                    "SELECT 1 FROM history WHERE status='failed' AND url=? AND destination=? AND name=? AND downloaded>0 LIMIT 1",
+                    (item.get("value"),destination,name))).fetchone()
+                if partial:
+                    return  # Final decision requires a fresh validator in the resolver.
             item["conflicts"].append({"type": "destination", "path": str(target), "name": name})
 
 
@@ -203,26 +202,7 @@ async def apply_replacement(item: dict, queue_manager):
     try:
         for conflict in item.get("conflicts", []):
             if conflict["type"] == "active" and conflict.get("id"):
-                cursor = await db.execute("SELECT aria2_gid FROM downloads WHERE id = ?", (conflict["id"],))
-                active = await cursor.fetchone()
-                partial_paths = []
-                if active and active["aria2_gid"]:
-                    try:
-                        from services.aria2_service import aria2
-                        from services.queue_utils import aria2_file_path
-                        status = await aria2.tell_status(active["aria2_gid"])
-                        path = aria2_file_path(status)
-                        if path and Path(f"{path}.aria2").is_file() and _path_allowed(path):
-                            partial_paths = [path, Path(f"{path}.aria2")]
-                    except Exception:
-                        partial_paths = []
                 await queue_manager.remove_download(conflict["id"])
-                for partial in partial_paths:
-                    try:
-                        if partial.is_file():
-                            partial.unlink()
-                    except OSError:
-                        pass
             elif conflict["type"] == "active_torrent" and conflict.get("id"):
                 cursor = await db.execute("SELECT alldebrid_id FROM torrents WHERE id = ?", (conflict["id"],))
                 torrent = await cursor.fetchone()
@@ -238,12 +218,12 @@ async def apply_replacement(item: dict, queue_manager):
                 row = await cursor.fetchone()
                 if row:
                     target = Path(row["destination"] or "") / (row["name"] or "")
-                    if target.is_file() and _path_allowed(target):
+                    if not target.is_symlink() and target.name==row["name"] and target.is_file() and _path_allowed(target):
                         target.unlink()
                     await db.execute("DELETE FROM history WHERE id = ?", (conflict["id"],))
             elif conflict["type"] == "destination" and conflict.get("path"):
                 target = Path(conflict["path"])
-                if not target.is_file() or not _path_allowed(target):
+                if target.is_symlink() or not target.is_file() or not _path_allowed(target):
                     raise HTTPException(status_code=403, detail="Duplicate path cannot be replaced safely")
                 target.unlink()
         await db.commit()

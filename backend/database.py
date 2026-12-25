@@ -249,8 +249,12 @@ async def init_db():
             await db.execute(
                 "UPDATE downloads SET last_progress_at = COALESCE(updated_at, created_at)"
             )
+        if "resume_tag" not in columns:
+            await db.execute("ALTER TABLE downloads ADD COLUMN resume_tag TEXT")
         if "source_key" not in columns:
             await db.execute("ALTER TABLE downloads ADD COLUMN source_key TEXT")
+        if "volume_id" not in columns:
+            await db.execute("ALTER TABLE downloads ADD COLUMN volume_id TEXT")
         if "target_path" not in columns:
             await db.execute("ALTER TABLE downloads ADD COLUMN target_path TEXT")
         if "overwrite_confirmed" not in columns:
@@ -265,6 +269,10 @@ async def init_db():
             await db.execute("ALTER TABLE downloads ADD COLUMN source_metadata TEXT")
 
         history_columns = [row[1] for row in await (await db.execute("PRAGMA table_info(history)")).fetchall()]
+        if "downloaded" not in history_columns:
+            await db.execute("ALTER TABLE history ADD COLUMN downloaded INTEGER DEFAULT 0")
+        if "resume_tag" not in history_columns:
+            await db.execute("ALTER TABLE history ADD COLUMN resume_tag TEXT")
         if "source_key" not in history_columns:
             await db.execute("ALTER TABLE history ADD COLUMN source_key TEXT")
         if "package_id" not in history_columns:

@@ -27,7 +27,12 @@ let _appStarted = false;
 
 const API = apiFetch;
 API._handleUnauth = function() {
-  if (_appStarted) { _appStarted = false; showLogin(true); }
+  if (_appStarted) {
+    _appStarted = false;
+    window.dmSessionEnded=true;
+    document.querySelector(".app").hidden=true;
+    location.reload();
+  }
 };
 
 // ---- Formatters (aliases to shared api.js) ----
@@ -82,13 +87,15 @@ function escJs(value) {
 // ---- Status badge ----
 
 const STATUS_LABELS = {
+  storage_wait: () => duplicateText("Stockage en attente","Waiting for storage"),
   pending:     function() { return t("status_pending"); },
   submitting:  function() { return t("status_submitting"); },
   downloading: function() { return t("status_downloading"); },
   postprocessing: function() { return t("status_postprocessing"); },
   paused:      function() { return t("status_paused"); },
   complete:    function() { return t("status_complete"); },
-  error:       function() { return t("status_error"); },
+  error:       function() { return dmText("Nouvel essai","Retry pending"); },
+  duplicate_pending: function() { return dmText("Conflit","Conflict"); },
   failed:      function() { return t("status_failed"); },
   debrid:      function() { return t("status_debrid"); },
 };
@@ -301,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateUnifiedSourceState();
   });
   document.addEventListener("paste", event => {
-    if (event.defaultPrevented || !_appStarted) return;
+    if (event.defaultPrevented || !_appStarted || location.pathname!=="/") return;
     const active = document.activeElement;
     const editable = active && (
       ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)
@@ -359,6 +366,20 @@ const downloadWorkspace = {
 
 let storageOverviewTimer = null;
 let queueSpeedSamples = [];
+const lotSamples = new Map();
+function smoothSpeed(samples, speed, now) {
+  while (samples.length && now - samples[0].at > 30000) samples.shift();
+  const last = samples.at(-1);
+  if (speed > 0) {
+    if (last && now - last.at < 500) last.speed = speed;
+    else samples.push({at:now, speed});
+  } else if (last && now - last.at > 5000) samples.length = 0;
+  return WorkspaceUtils.medianPositive(samples.map(sample => sample.speed));
+}
+function eligibleMetrics(rows, torrents=[]) {
+  return WorkspaceUtils.computeQueueMetrics(rows.filter(r => !["paused","error","duplicate_pending","storage_wait"].includes(r.status)),
+    torrents.filter(r=>!["error","import_failed"].includes(r.status)));
+}
 
 function activeWorkspaceDownloads() {
   return downloadWorkspace.downloads.filter(item => item.status !== "complete" && item.status !== "failed");
@@ -377,15 +398,16 @@ function updateDownloadWorkspace() {
   document.querySelector("#download-controls .controls-left")?.classList.toggle("hidden", downloads.length === 0);
   document.getElementById("active-tab-count").textContent = count;
   updateStats(downloads, torrents);
-  renderQueueEstimate(downloads, torrents);
+  renderQueueEstimate(downloadWorkspace.downloads, torrents);
   if (downloadWorkspace.storageLoaded) renderStorageOverview();
 }
 
 function renderQueueEstimate(downloads, torrents) {
   const container = document.getElementById("queue-estimate");
   if (!container) return;
-  const metrics = WorkspaceUtils.computeQueueMetrics(downloads, torrents);
-  if (!metrics.total) {
+  const all = WorkspaceUtils.computeQueueMetrics(downloads, torrents);
+  const metrics = eligibleMetrics(downloads,torrents);
+  if (!all.total) {
     queueSpeedSamples = [];
     container.className = "queue-estimate hidden";
     container.innerHTML = "";
@@ -393,31 +415,23 @@ function renderQueueEstimate(downloads, torrents) {
   }
 
   const now = Date.now();
-  const speed = [...downloads, ...torrents].reduce((sum, item) => sum + Number(item.speed || 0), 0);
-  queueSpeedSamples = queueSpeedSamples.filter(sample => now - sample.at <= 10000);
-  if (speed > 0) {
-    const last = queueSpeedSamples[queueSpeedSamples.length - 1];
-    if (last && now - last.at < 500) {
-      last.at = now;
-      last.speed = speed;
-    } else {
-      queueSpeedSamples.push({ at: now, speed });
-    }
-  }
-  const stableSpeed = WorkspaceUtils.medianPositive(queueSpeedSamples.map(sample => sample.speed));
+  const speed = downloads.filter(item=>item.status==="downloading").reduce((sum, item) => sum + Number(item.speed || 0), 0);
+  const stableSpeed = smoothSpeed(queueSpeedSamples,speed,now);
   let headline = t("queue_estimate_waiting");
-  if (metrics.blocked) {
-    headline = t("queue_estimate_blocked", { n: metrics.blocked });
-  } else if (stableSpeed > 0 && metrics.remaining > 0) {
+  if (stableSpeed > 0 && metrics.remaining > 0) {
     const end = new Date(now + (metrics.remaining / stableSpeed) * 1000);
-    headline = t("queue_estimate_finish", {
+    const duration = fmtEta(metrics.remaining, stableSpeed);
+    if (metrics.unknown > (metrics.estimated || 0)) {
+      headline = t("queue_partial_time", {duration});
+    } else headline = duration + " · " + t("queue_estimate_finish", {
       time: end.toLocaleTimeString(t("date_locale"), { hour: "2-digit", minute: "2-digit" }),
     });
   }
+  if (all.blocked) headline += " · " + t("queue_estimate_blocked",{n:all.blocked});
   const partial = metrics.known < metrics.total;
   container.className = `queue-estimate${partial ? " partial" : ""}`;
   container.innerHTML = `<strong>${escHtml(headline)}</strong>
-    <span>${t("queue_estimate_remaining", { size: fmtBytes(metrics.remaining) })}</span>
+    <span>${t(metrics.estimated ? "queue_approx_size" : "queue_estimate_remaining", { size: fmtBytes(metrics.remaining) })}</span>
     <small>${t("queue_estimate_coverage", { known: metrics.known, total: metrics.total })}</small>`;
 }
 
@@ -522,6 +536,7 @@ function renderStorageOverview(error = false) {
 }
 
 async function loadStorageOverview(manual = false) {
+  if((document.hidden || location.pathname!=="/") && !manual)return;
   const button = document.getElementById("storage-overview-refresh");
   if (button?.disabled) return;
   if (button) {
@@ -560,6 +575,14 @@ function renderRecentActivity() {
   }).join("");
 }
 
+let lastLocalProgress = 0;
+let apiMisses = 0, previousAlert = false;
+function notify4(message) {
+  try {
+    if (localStorage.getItem("dm4Notify")==="on" && window.Notification?.permission==="granted")
+      new Notification("Download Manager", {body:message,tag:"dm4-"+message});
+  } catch { /* The in-app status remains available. */ }
+}
 let lastRuntimeStatus = null;
 let consecutiveAria2Failures = 0;
 
@@ -569,13 +592,16 @@ function renderRuntimeAlert(status = lastRuntimeStatus) {
   if (!alert) return;
   const websocketOk = WS.isConnected();
   const warnings = [];
-  if (!websocketOk) warnings.push(t("runtime_ws_unavailable"));
-  if (status && !status.queue_running) warnings.push(t("runtime_queue_unavailable"));
-  if (status && !status.aria2_ok && consecutiveAria2Failures >= 2) warnings.push(t("runtime_aria2_unavailable"));
-  if (status?.queue_error) warnings.push(status.queue_error);
-  const engineUnavailable = Boolean(
-    status && (!status.queue_running || (!status.aria2_ok && consecutiveAria2Failures >= 2) || status.queue_error)
-  );
+  const delayed = !websocketOk || !status || consecutiveAria2Failures >= 2 || status.queue_error || apiMisses >= 2;
+  const engineUnavailable = Boolean(status && !status.queue_running);
+  const attention = engineUnavailable || (consecutiveAria2Failures >= 3 && Date.now()-lastLocalProgress>45000) || apiMisses >= 3;
+  if (engineUnavailable) warnings.push(t("runtime_queue_unavailable"));
+  else if (attention) warnings.push(duplicateText("Communication interrompue. Vérifier les services.", "Communication interrupted. Check services."));
+  if (previousAlert !== attention) {
+    incidents(attention ? "offline" : "online");
+    notify4(attention ? duplicateText("Services à vérifier","Check services") : duplicateText("Communication rétablie","Connection restored"));
+    previousAlert = attention;
+  }
   alert.classList.toggle("hidden", warnings.length === 0);
   const title = engineUnavailable ? t("runtime_alert_title") : t("runtime_realtime_title");
   alert.innerHTML = warnings.length ? `<strong>${title}</strong><span>${escHtml(warnings.join(" · "))}</span>` : "";
@@ -584,9 +610,11 @@ function renderRuntimeAlert(status = lastRuntimeStatus) {
 async function checkRuntimeStatus() {
   try {
     const status = await API.get("/api/settings/runtime-status");
+    apiMisses = 0;
     consecutiveAria2Failures = status.aria2_ok ? 0 : consecutiveAria2Failures + 1;
     renderRuntimeAlert(status);
   } catch {
+    apiMisses++;
     renderRuntimeAlert();
   }
 }
@@ -655,7 +683,16 @@ function createDownloadRow(item) {
   return tr;
 }
 
+function transferNote(item) {
+  if (!["error","storage_wait","failed"].includes(item.status)) return "";
+  return '<details><summary>'+escHtml(transferMessage(item))+'</summary>'+escHtml(item.error_msg||"")+'</details>';
+}
 function updateDownloadRow(tr, item) {
+  const signature=[item.name,item.status,item.progress,item.downloaded,item.size,item.speed,item.retry_count,item.error_msg].join("\u0000");
+  if(tr._signature===signature)return;
+  tr._signature=signature;
+  const note=tr.querySelector(".dm-note");
+  if(note)note.innerHTML=transferNote(item);
   const name  = fmtName(item);
   const pct   = item.progress ? item.progress.toFixed(1) : "0.0";
   const done  = parseInt(item.downloaded || 0);
@@ -761,7 +798,8 @@ function buildDownloadRowInner(item) {
       <td class="col-name">
         <div class="cell-name">
           <span class="file-name" title="${escHtml(name)}">${escHtml(name)}</span>
-          <span class="file-url" title="${escHtml(item.url)}">${escHtml(item.url)}</span>
+          <span class="file-url" title="${escHtml(dest)}">${escHtml(dest)}</span>
+          <div class="dm-note">${transferNote(item)}</div>
           ${retryInfo}
         </div>
       </td>
@@ -799,18 +837,26 @@ function renderPackages(packages) {
   const list = document.getElementById("packages-list");
 
   if (!packages || packages.length === 0) {
+    lotSamples.clear();
     section.classList.add("hidden");
     updateDownloadWorkspace();
     return;
   }
 
+  for (const id of lotSamples.keys()) if (!packages.some(p=>p.id===id)) lotSamples.delete(id);
   section.classList.remove("hidden");
 
   list.innerHTML = packages.map(pkg => {
     const isExpanded = expandedPackages.has(pkg.id);
     const pct = pkg.progress ? pkg.progress.toFixed(1) : "0.0";
-    const totalSpeed = (pkg.downloads || []).reduce((s, d) => s + (d.speed || 0), 0);
+    const totalSpeed = (pkg.downloads || []).filter(d=>d.status==="downloading").reduce((s, d) => s + (d.speed || 0), 0);
 
+    const lot = eligibleMetrics(pkg.downloads || []);
+    if (!lotSamples.has(pkg.id)) lotSamples.set(pkg.id, []);
+    const rate = smoothSpeed(lotSamples.get(pkg.id),totalSpeed,Date.now());
+    const eta = !lot.total ? "" : rate && lot.remaining
+      ? " · " + (lot.unknown ? "≈ " : "") + fmtEta(lot.remaining,rate)
+      : " · " + t("queue_estimate_waiting");
     const statusClass = pkg.status === "complete" ? "complete"
       : pkg.status === "partial" ? "error"
       : "downloading";
@@ -834,7 +880,7 @@ function renderPackages(packages) {
           <div class="pkg-chevron">${isExpanded ? ICONS.chevDown : ICONS.chevRight}</div>
           <div class="pkg-icon">${ICONS.pkg}</div>
           <div class="pkg-info">
-            <span class="pkg-name">${escHtml(pkg.name)}</span>
+            <span class="pkg-name">${escHtml(pkg.name + eta)}</span>
             <span class="pkg-meta">${pkg.completed_files || 0}/${pkg.total_files || 0} ${t("pkg_files")} \u2022 ${escHtml(fmtBytes(pkg.total_size))}</span>
           </div>
           <div class="pkg-progress-wrap">
@@ -870,6 +916,7 @@ async function loadPackages() {
 }
 
 async function removePackage(id) {
+  if (!await dmConfirm(duplicateText("Retirer le lot et ses fichiers partiels identifiés ? Les fichiers terminés seront conservés.", "Remove the batch and identified partial files? Completed files will be kept."))) return;
   try {
     await API.del(`/api/downloads/packages/${id}`);
     expandedPackages.delete(id);
@@ -1051,7 +1098,7 @@ async function toggleHistoryGroup(groupId) {
 }
 
 function historyDetailHtml(item) {
-  const error = item.error_msg ? `<div class="history-detail-error"><span>${t("history_error_detail")}</span><p>${escHtml(item.error_msg)}</p></div>` : "";
+  const error = item.error_msg ? `<div class="history-detail-error"><details><summary>${escHtml(transferMessage(item))}</summary><p>${escHtml(item.error_msg)}</p></details></div>` : "";
   return `<div class="history-detail-title">${statusBadge(item.status)}<h4>${escHtml(item.name || item.url)}</h4></div>
     <dl class="history-detail-list">
       <dt>${t("col_size")}</dt><dd>${fmtBytes(item.size)}</dd>
@@ -1154,7 +1201,7 @@ async function removeSelectedHistory() {
 
 async function removeHistoryIds(ids) {
   closeHistoryMenus();
-  if (!confirm(t("history_confirm_remove_entries", { n: ids.length }))) return;
+  if (!await dmConfirm(t("history_confirm_remove_entries", { n: ids.length }))) return;
   try {
     await API.post("/api/downloads/history/remove", { ids });
     closeHistoryDetails();
@@ -1168,7 +1215,7 @@ async function removeHistoryIds(ids) {
 
 async function clearHistory() {
   closeHistoryMenus();
-  if (!confirm(t("history_confirm_clear_keep_files"))) return;
+  if (!await dmConfirm(t("history_confirm_clear_keep_files"))) return;
   try {
     await API.del("/api/downloads/history");
     await loadHistory(true);
@@ -1178,7 +1225,7 @@ async function clearHistory() {
 
 async function deleteHistoryItem(id, deleteFile) {
   const msg = deleteFile ? t("history_confirm_delete_file") : t("history_confirm_delete");
-  if (!confirm(msg)) return;
+  if (!await dmConfirm(msg)) return;
   try {
     await API.del(`/api/downloads/history/${id}?delete_file=${deleteFile}`);
     showToast(deleteFile ? t("history_deleted_file") : t("history_deleted"), "ok");
@@ -1310,7 +1357,7 @@ function chooseDuplicateActions(preflight) {
             <label class="form-hint" for="duplicate-apply-all">${duplicateText("Appliquer à tous", "Apply to all")}</label>
             <select id="duplicate-apply-all" class="form-input" style="width:auto">
               <option value="">—</option><option value="ignore">${duplicateText("Ignorer", "Ignore")}</option>
-              <option value="download">${duplicateText("Télécharger quand même", "Download anyway")}</option>
+              <option value="download">${duplicateText("Conserver les deux", "Keep both")}</option>
               <option value="replace">${duplicateText("Remplacer", "Replace")}</option>
             </select>
           </div>
@@ -1321,8 +1368,8 @@ function chooseDuplicateActions(preflight) {
               <div class="form-hint" style="overflow-wrap:anywhere">${escHtml(details)}</div>
               <select class="form-input duplicate-action" data-source-id="${item.id}" style="margin-top:8px">
                 <option value="ignore">${duplicateText("Ignorer", "Ignore")}</option>
-                <option value="download">${duplicateText("Télécharger quand même", "Download anyway")}</option>
-                <option value="replace">${duplicateText("Remplacer", "Replace")}</option>
+                <option value="download">${duplicateText("Conserver les deux", "Keep both")}</option>
+                ${item.conflicts.some(c=>c.type==="destination") ? '<option value="replace">'+duplicateText("Remplacer", "Replace")+'</option>' : ''}
               </select>
             </div>`;
           }).join("")}</div>
@@ -1334,20 +1381,20 @@ function chooseDuplicateActions(preflight) {
       </div>`;
     document.body.appendChild(overlay);
     overlay.querySelector("#duplicate-apply-all").addEventListener("change", event => {
-      if (event.target.value) overlay.querySelectorAll(".duplicate-action").forEach(select => { select.value = event.target.value; });
+      if (event.target.value) overlay.querySelectorAll(".duplicate-action").forEach(select => { if ([...select.options].some(o=>o.value===event.target.value)) select.value = event.target.value; });
     });
     overlay.querySelector(".duplicate-cancel").addEventListener("click", () => {
       overlay.remove();
       reject(new Error(duplicateText("Ajout annulé", "Submission cancelled")));
     });
-    overlay.querySelector(".duplicate-confirm").addEventListener("click", () => {
+    overlay.querySelector(".duplicate-confirm").addEventListener("click", async () => {
       const decisions = Array.from(overlay.querySelectorAll(".duplicate-action")).map(select => {
         const item = conflicts.find(candidate => candidate.id === select.dataset.sourceId);
         const diskPaths = item.conflicts.filter(conflict => conflict.type === "destination").map(conflict => conflict.path);
         return { source_id: item.id, action: select.value, diskPaths };
       });
-      const overwrites = decisions.filter(decision => decision.action === "download" && decision.diskPaths.length).flatMap(decision => decision.diskPaths);
-      if (overwrites.length && !confirm(`${duplicateText("Ces fichiers seront écrasés :", "These files will be overwritten:")}\n\n${overwrites.join("\n")}`)) return;
+      const overwrites = decisions.filter(decision => decision.action === "replace" && decision.diskPaths.length).flatMap(decision => decision.diskPaths);
+      if (overwrites.length && !await dmConfirm(`${duplicateText("Ces fichiers seront écrasés :", "These files will be overwritten:")}\n\n${overwrites.join("\n")}`)) return;
       decisions.forEach(decision => {
         decision.confirm_overwrite = decision.action === "download" && decision.diskPaths.length > 0;
         delete decision.diskPaths;
@@ -1370,11 +1417,11 @@ async function preflightAndCommit(formData) {
 
 let duplicateConflictBusy = false;
 async function checkPendingDuplicateConflicts() {
-  if (duplicateConflictBusy || document.querySelector(".duplicate-modal")) return;
+  if (location.pathname!=="/" || duplicateConflictBusy || document.querySelector(".duplicate-modal")) return;
   duplicateConflictBusy = true;
   try {
     const conflicts = await duplicateApi("/api/downloads/conflicts");
-    if (!conflicts.length) return;
+    if (location.pathname!=="/" || !conflicts.length) return;
     const item = conflicts[0];
     const path = item.target_path || `${item.destination}/${item.name || ""}`;
     const conflictCount = conflicts.length;
@@ -1393,7 +1440,7 @@ async function checkPendingDuplicateConflicts() {
       </label></div>
       <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
         <button class="btn" data-action="ignore">${duplicateText("Ignorer", "Ignore")}</button>
-        <button class="btn" data-action="download">${duplicateText("Télécharger quand même", "Download anyway")}</button>
+        <button class="btn" data-action="download">${duplicateText("Conserver les deux", "Keep both")}</button>
         <button class="btn btn-primary" data-action="replace">${duplicateText("Remplacer", "Replace")}</button>
       </div></div>`;
     document.body.appendChild(overlay);
@@ -1401,15 +1448,15 @@ async function checkPendingDuplicateConflicts() {
       overlay.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", async () => {
         const action = button.dataset.action;
         const applyToAll = overlay.querySelector("#duplicate-always-apply").checked;
-        let confirmed = false;
-        if (action === "download") {
+        let confirmed = action === "download";
+        if (action === "replace") {
           const paths = applyToAll
             ? conflicts.map(conflict => conflict.target_path || `${conflict.destination}/${conflict.name || ""}`)
             : [path];
           const title = applyToAll
             ? duplicateText(`Confirmer l’écrasement de ${paths.length} fichiers`, `Confirm overwriting ${paths.length} files`)
             : duplicateText("Confirmer l’écrasement de", "Confirm overwrite of");
-          confirmed = confirm(`${title}\n\n${paths.join("\n")}`);
+          confirmed = await dmConfirm(`${title}\n\n${paths.join("\n")}`);
           if (!confirmed) return;
         }
         try {
@@ -1449,6 +1496,9 @@ async function checkPendingDuplicateConflicts() {
 }
 
 async function removeDownload(id) {
+  const item=downloadWorkspace.downloads.find(row=>row.id===id);
+  const size=item?.downloaded? " · "+fmtBytes(item.downloaded):"";
+  if (!await dmConfirm(duplicateText("Arrêter et supprimer ce téléchargement et ses fichiers partiels identifiés ?", "Stop and remove this download and its identified partial files?")+size,true)) return;
   try { await API.del(`/api/downloads/${id}`); }
   catch (e) { showToast(t("error_prefix") + e.message, "error"); }
 }
@@ -1471,7 +1521,7 @@ async function bulkAction(action) {
 }
 
 async function removeAllDownloads() {
-  if (!confirm(t("confirm_remove_all"))) return;
+  if (!await dmConfirm(t("confirm_remove_all")+" "+duplicateText("Les fichiers partiels identifiés seront supprimés.", "Identified partial files will be deleted."))) return;
   try {
     await API.post("/api/downloads/actions", { action: "remove_all" });
     showToast(t("all_removed"), "ok");
@@ -1494,14 +1544,14 @@ async function checkAuth() {
     }
 
     const check = await fetch("/api/settings/", { credentials: "same-origin" });
-    if (check.status === 401) {
+    if (!check.ok) {
       showLogin();
       return;
     }
 
     startApp();
   } catch {
-    startApp();
+    showLogin();
   }
 }
 
@@ -1651,6 +1701,8 @@ function loginSuccess() {
   // Reset form state
   document.getElementById("login-username").disabled = false;
   document.getElementById("login-password").disabled = false;
+  document.getElementById("login-password").value = "";
+  document.getElementById("login-otp").value = "";
   _loginOtpRequired = false;
   _loginBusy = false;
   const sub = document.querySelector("#login-form .login-sub");
@@ -1705,6 +1757,19 @@ async function loadInitial() {
     ]);
     renderDownloads(downloads);
     renderTorrents(torrents);
+    if (cfg.priority_prompt && !window.priorityAsked) {
+      window.priorityAsked = true;
+      const enabled = await dmConfirm(getLang()==="fr"
+        ? "Adapter temporairement le débit aria2 si la navigation ralentit ? Un plafond est nécessaire. Annuler conserve le réglage actuel."
+        : "Temporarily adapt aria2 speed when browsing slows down? Requires a speed limit. Cancel keeps your current setting.");
+      API.put("/api/settings/", {priority_interface_enabled:enabled}).catch(()=>showToast(t("error_prefix"),"error"));
+    }
+    API.get("/api/downloads/snapshot").then(({recovery:r})=>{
+      if (r?.count && localStorage.getItem("dm-recovery")!==r.boot) {
+        localStorage.setItem("dm-recovery",r.boot);
+        showToast((getLang()==="fr"?"Transferts à vérifier après redémarrage · ":"Transfers to check after restart · ")+r.count,"ok");
+      }
+    }).catch(()=>{});
 
     const destInput = document.getElementById("dest-path");
     if (!destInput.value && cfg.default_destination) {
@@ -1714,7 +1779,7 @@ async function loadInitial() {
   } catch {}
 
   loadPackages();
-  loadHistory();
+  if(location.pathname==="/")loadHistory();
   loadStorageOverview();
 }
 
@@ -1723,7 +1788,7 @@ async function loadInitial() {
 function startApp() {
   if (_appStarted) return;
   _appStarted = true;
-
+  DMNavigation.start();
   loadInitial();
 
   let _lastHistoryLoad = 0;
@@ -1732,14 +1797,50 @@ function startApp() {
   let _snapshotPollTimer = null;
   let _snapshotPollDelay = null;
 
+  let _snapshotSeen=false;
+  let deferredQueue=null;
+  function paintQueue(data,msg){
+    renderDownloads(data);
+    if(msg?.packages)renderPackages(msg.packages);
+    if(msg?.torrents)renderTorrents(msg.torrents);
+  }
+  window.addEventListener("dm-downloads-visible",()=>{
+    if(!deferredQueue)return;
+    paintQueue(deferredQueue.data,deferredQueue.msg);
+    deferredQueue=null;
+  });
   function applyQueueUpdate(data, msg) {
     if (msg?.revision) _snapshotRevision = msg.revision;
-    renderDownloads(data);
-    if (msg && msg.packages) {
-      renderPackages(msg.packages);
+    const previous = new Map((downloadWorkspace.downloads||[]).map(x=>[x.id,x.downloaded]));
+    if(data.some(x=>x.engine!=="youtube" && previous.has(x.id) && x.downloaded>previous.get(x.id))) lastLocalProgress=Date.now();
+    if (_snapshotSeen) {
+      const currentIds=new Map(data.map(d=>[d.id,d.status]));
+      for(const row of downloadWorkspace.downloads){
+        if(row.status==="error" && currentIds.get(row.id)==="downloading") incidents("recovery");
+      }
+      if(msg?.outcomes?.includes("complete")) incidents(downloadWorkspace.packages.some(p=>!msg.packages?.some(n=>n.id===p.id))?"batch":"file");
+      if(msg?.outcomes?.includes("failed")) incidents("failed");
+      if(msg?.outcomes?.includes("complete") && !currentIds.size && !msg.torrents?.length) incidents("complete");
     }
-    if (msg && msg.torrents) {
-      renderTorrents(msg.torrents);
+    const waiting = data.filter(x=>x.status==="storage_wait");
+    if(Boolean(waiting.length)!==Boolean(window.dmStorageWaiting))incidents(waiting.length?"storage":"ready");
+    window.dmStorageWaiting=waiting.length;
+    const waitBox = document.getElementById("storage-wait4");
+    if (waitBox) waitBox.textContent = waiting.length ? duplicateText("En attente du stockage","Waiting for storage")+" · "+waiting.length+" · "+transferMessage(waiting[0]) : "";
+    if (_snapshotSeen || msg?.outcomes?.length) {
+      const finished = data.filter(x=>!_prevCompleteIds.has(x.id) && ["complete","failed"].includes(x.status));
+      if (msg?.outcomes?.includes("failed") || finished.some(x=>x.status==="failed")) notify4(duplicateText("Téléchargement en échec","Download failed"));
+      else if ((msg?.outcomes?.includes("complete") || finished.length) && data.every(x=>["complete","failed"].includes(x.status)) && !msg?.torrents?.length) notify4(duplicateText("File terminée","Queue finished"));
+    }
+    _snapshotSeen=true;
+    if(location.pathname!=="/" || document.hidden){
+      deferredQueue={data,msg};
+      downloadWorkspace.downloads=data;
+      if(msg?.packages)downloadWorkspace.packages=msg.packages;
+      if(msg?.torrents)downloadWorkspace.torrents=msg.torrents;
+    } else {
+      deferredQueue=null;
+      paintQueue(data,msg);
     }
     // Reload history immediately if a new download completed, otherwise every 10s
     const now = Date.now();
@@ -1751,7 +1852,7 @@ function startApp() {
     _prevCompleteIds = curCompleteIds;
     const historyVisible = !document.getElementById("history-section").classList.contains("hidden");
     const safeToRefresh = !historyVisible || !historyInteractionInProgress();
-    if ((newCompletion || now - _lastHistoryLoad > 30000) && safeToRefresh) {
+    if (!document.hidden && location.pathname==="/" && (newCompletion || now - _lastHistoryLoad > 30000) && safeToRefresh) {
       _lastHistoryLoad = now;
       loadHistory(true);
     }
@@ -1787,11 +1888,11 @@ function startApp() {
   });
   WS.init();
   setTimeout(checkRuntimeStatus, 2500);
-  setInterval(checkRuntimeStatus, 30000);
+  setInterval(()=>{if(!document.hidden)checkRuntimeStatus();},30000);
   if (storageOverviewTimer) clearInterval(storageOverviewTimer);
   storageOverviewTimer = setInterval(loadStorageOverview, 60000);
   checkPendingDuplicateConflicts();
-  setInterval(checkPendingDuplicateConflicts, 4000);
+  setInterval(()=>{if(!document.hidden)checkPendingDuplicateConflicts();},4000);
 
   if (typeof initAccountButton === "function") initAccountButton();
 }
@@ -1803,7 +1904,7 @@ checkAuth();
 let speedLimitRequestPending = false;
 async function updateWorkspaceSpeedLimit() {
   const element = document.getElementById('workspace-speed-limit');
-  if (!element || !_appStarted || speedLimitRequestPending || document.visibilityState !== 'visible') return;
+  if (location.pathname!=="/" || !element || !_appStarted || speedLimitRequestPending || document.visibilityState !== 'visible') return;
   speedLimitRequestPending = true;
   try {
     const state = await API.get('/api/settings/speed-limit/status');

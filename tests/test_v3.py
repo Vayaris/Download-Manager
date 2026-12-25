@@ -93,16 +93,12 @@ class PriorityTests(unittest.IsolatedAsyncioTestCase):
         controller = InterfacePriority(lambda: now[0])
         config = {"downloads": {"speed_limit": 50, "priority_interface_enabled": True}}
         with patch("services.interface_priority.get_config", return_value=config):
-            controller.begin()
-            self.assertEqual(controller.snapshot()["effective_percent"], 80)
-            controller.begin()
-            controller.end()
-            now[0] = 20
-            self.assertEqual(controller.snapshot()["effective_percent"], 80)
-            controller.end()
-            now[0] = 24
-            self.assertEqual(controller.snapshot()["effective_percent"], 80)
-            for tick, expected in [(25, 85), (30, 90), (35, 95), (40, 100)]:
+            for delay, expected in [(0.01,100),(.9,95),(.7,90),(.5,85),(.3,80)]:
+                for _ in range(2):
+                    controller.begin()
+                    controller.end(delay)
+                self.assertEqual(controller.snapshot()["effective_percent"], expected)
+            for tick, expected in [(5,85),(10,90),(15,95),(20,100)]:
                 now[0] = tick
                 self.assertEqual(controller.snapshot()["effective_percent"], expected)
             self.assertEqual(config["downloads"]["speed_limit"], 50)
@@ -116,10 +112,10 @@ class PriorityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(controller.snapshot()["effective_percent"], 100)
             config["downloads"]["priority_interface_enabled"] = True
             await controller.apply()
-            self.assertEqual(rpc.call_args.args[0]["max-overall-download-limit"], str(40 * 1048576))
+            self.assertEqual(rpc.call_args.args[0]["max-overall-download-limit"], str(50 * 1048576))
             config["downloads"]["speed_limit"] = 10
             await controller.apply()
-            self.assertEqual(rpc.call_args.args[0]["max-overall-download-limit"], str(8 * 1048576))
+            self.assertEqual(rpc.call_args.args[0]["max-overall-download-limit"], str(10 * 1048576))
             config["downloads"]["speed_limit"] = 0
             await controller.apply()
             self.assertFalse(controller.snapshot()["priority_interface_active"])

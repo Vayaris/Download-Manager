@@ -186,6 +186,8 @@ alldebrid:
 
 downloads:
   simultaneous: 3
+  priority_interface_enabled: true
+  priority_decided: true
   download_segments: 1
   speed_limit: 0
   max_retries: 3

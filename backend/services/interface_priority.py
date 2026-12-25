@@ -17,14 +17,36 @@ class InterfacePriority:
         self.checked_at = None
         self.lock = asyncio.Lock()
 
+        self.reset_samples()
+
+    def reset_samples(self):
+        self.previous = None
+        self.baseline = None
+        self.cooldown = 0
+
     def begin(self):
         self.pending += 1
-        self.recovery_at = None
 
-    def end(self):
+    def end(self, elapsed=0):
         self.pending = max(0, self.pending - 1)
-        if not self.pending:
-            self.recovery_at = self.clock() + 5
+        state = self.snapshot()
+        now = self.clock()
+        if not state["configured_mib_s"] or not state["priority_interface_enabled"] or now < self.cooldown:
+            return
+        if elapsed < .25:
+            self.previous = None
+            return
+        if self.previous is None or now - self.previous > 10:
+            self.previous = now
+            return
+        self.previous = None
+        if self.factor < 100 and elapsed >= self.baseline * .95:
+            self.factor = 100
+            self.cooldown = now + 60
+            return
+        self.baseline = elapsed
+        self.factor = max(80, self.factor - 5)
+        self.recovery_at = now + 5
 
     def snapshot(self):
         cfg = get_config()["downloads"]
@@ -34,10 +56,9 @@ class InterfacePriority:
         if configuration != self.configuration:
             self.factor = 100
             self.configuration = configuration
+            self.reset_samples()
         if not enabled or not cap:
             self.factor = 100
-        elif self.pending:
-            self.factor = 80
         elif self.factor < 100 and self.recovery_at is not None:
             now = self.clock()
             if now >= self.recovery_at:

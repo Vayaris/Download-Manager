@@ -165,6 +165,7 @@ const TRANSLATIONS = {
     storage_space_warning: "Low space · {{required}} still required",
     storage_space_critical: "Insufficient space · {{required}} still required",
     storage_space_unknown: "{{n}} unknown",
+    queue_partial_time: "Partial estimate · {{duration}}", queue_approx_size: "≈ {{size}} remaining",
     queue_estimate_finish: "End around {{time}}",
     queue_estimate_waiting: "Waiting for a stable speed",
     queue_estimate_blocked: "{{n}} item(s) paused or blocked",
@@ -924,6 +925,7 @@ const TRANSLATIONS = {
     storage_space_warning: "Espace bientôt insuffisant · {{required}} encore requis",
     storage_space_critical: "Espace insuffisant · {{required}} encore requis",
     storage_space_unknown: "{{n}} inconnu(s)",
+    queue_partial_time: "Estimation partielle · {{duration}}", queue_approx_size: "≈ {{size}} restants",
     queue_estimate_finish: "Fin estimée vers {{time}}",
     queue_estimate_waiting: "En attente d’une vitesse stable",
     queue_estimate_blocked: "{{n}} élément(s) en pause ou bloqué(s)",
@@ -1522,8 +1524,8 @@ const TRANSLATIONS = {
   },
 };
 
-Object.assign(TRANSLATIONS.fr, {"v3_categories": "Catégorie", "v3_appearance": "Apparence", "v3_downloads": "Téléchargements", "v3_storage": "Destinations et stockage", "v3_alldebrid": "AllDebrid", "v3_youtube": "YouTube", "v3_media": "Plex/Jellyfin", "v3_notifications": "Notifications", "v3_account": "Compte et sécurité", "v3_diagnostics": "Mises à jour et diagnostics", "v3_appearance_hint": "Personnalisez ce navigateur. Vos préférences sont enregistrées immédiatement.", "v3_palette": "Palette", "v3_amber": "Ambre", "v3_ocean": "Océan", "v3_forest": "Forêt", "v3_mode": "Mode", "v3_light": "Clair", "v3_dark": "Sombre", "v3_system": "Système", "v3_style": "Interface", "v3_modern": "Moderne", "v3_classic": "Classique", "v3_account_hint": "Gérez votre mot de passe, vos sessions et les préférences du compte.", "v3_account_open": "Ouvrir les réglages du compte", "v3_priority": "Priorité à l’interface pendant les téléchargements", "v3_priority_hint": "Avec un plafond positif, réserve jusqu’à 20 % pendant les explorations. Débit illimité et YouTube direct : réglages inchangés.", "v3_speed_unit": "Mio/s", "v3_unlimited": "Illimité", "v3_speed_state": "Limite choisie : {{chosen}} · Effective : {{effective}} · Débit mesuré : {{measured}}", "v3_priority_active": "Réserve pour l’interface active"});
-Object.assign(TRANSLATIONS.en, {"v3_categories": "Category", "v3_appearance": "Appearance", "v3_downloads": "Downloads", "v3_storage": "Destinations and storage", "v3_alldebrid": "AllDebrid", "v3_youtube": "YouTube", "v3_media": "Plex/Jellyfin", "v3_notifications": "Notifications", "v3_account": "Account and security", "v3_diagnostics": "Updates and diagnostics", "v3_appearance_hint": "Make this browser your own. Preferences are saved immediately.", "v3_palette": "Palette", "v3_amber": "Amber", "v3_ocean": "Ocean", "v3_forest": "Forest", "v3_mode": "Mode", "v3_light": "Light", "v3_dark": "Dark", "v3_system": "System", "v3_style": "Interface", "v3_modern": "Modern", "v3_classic": "Classic", "v3_account_hint": "Manage your password, sessions and account preferences.", "v3_account_open": "Open account settings", "v3_priority": "Prioritize the interface during downloads", "v3_priority_hint": "With a positive limit, reserve up to 20% while browsing folders. Unlimited transfers and direct YouTube downloads keep their separate settings.", "v3_speed_unit": "MiB/s", "v3_unlimited": "Unlimited", "v3_speed_state": "Chosen limit: {{chosen}} · Effective: {{effective}} · Measured rate: {{measured}}", "v3_priority_active": "Interface reserve active"});
+Object.assign(TRANSLATIONS.fr, {"v3_categories": "Catégorie", "v3_appearance": "Apparence", "v3_downloads": "Téléchargements", "v3_storage": "Destinations et stockage", "v3_alldebrid": "AllDebrid", "v3_youtube": "YouTube", "v3_media": "Plex/Jellyfin", "v3_notifications": "Notifications", "v3_account": "Compte et sécurité", "v3_diagnostics": "Mises à jour et diagnostics", "v3_appearance_hint": "Personnalisez ce navigateur. Vos préférences sont enregistrées immédiatement.", "v3_palette": "Palette", "v3_amber": "Ambre", "v3_ocean": "Océan", "v3_forest": "Forêt", "v3_mode": "Mode", "v3_light": "Clair", "v3_dark": "Sombre", "v3_system": "Système", "v3_style": "Interface", "v3_modern": "Moderne", "v3_classic": "Classique", "v3_account_hint": "Gérez votre mot de passe, vos sessions et les préférences du compte.", "v3_account_open": "Ouvrir les réglages du compte", "v3_priority": "Priorité à l’interface pendant les téléchargements", "v3_priority_hint": "Avec un plafond positif, réserve jusqu’à 20 % après plusieurs ouvertures lentes de dossiers. Débit illimité et YouTube direct : réglages inchangés.", "v3_speed_unit": "Mio/s", "v3_unlimited": "Illimité", "v3_speed_state": "Limite choisie : {{chosen}} · Effective : {{effective}} · Débit mesuré : {{measured}}", "v3_priority_active": "Réserve pour l’interface active"});
+Object.assign(TRANSLATIONS.en, {"v3_categories": "Category", "v3_appearance": "Appearance", "v3_downloads": "Downloads", "v3_storage": "Destinations and storage", "v3_alldebrid": "AllDebrid", "v3_youtube": "YouTube", "v3_media": "Plex/Jellyfin", "v3_notifications": "Notifications", "v3_account": "Account and security", "v3_diagnostics": "Updates and diagnostics", "v3_appearance_hint": "Make this browser your own. Preferences are saved immediately.", "v3_palette": "Palette", "v3_amber": "Amber", "v3_ocean": "Ocean", "v3_forest": "Forest", "v3_mode": "Mode", "v3_light": "Light", "v3_dark": "Dark", "v3_system": "System", "v3_style": "Interface", "v3_modern": "Modern", "v3_classic": "Classic", "v3_account_hint": "Manage your password, sessions and account preferences.", "v3_account_open": "Open account settings", "v3_priority": "Prioritize the interface during downloads", "v3_priority_hint": "With a positive limit, reserve up to 20% after repeated slow folder loads. Unlimited transfers and direct YouTube downloads keep their separate settings.", "v3_speed_unit": "MiB/s", "v3_unlimited": "Unlimited", "v3_speed_state": "Chosen limit: {{chosen}} · Effective: {{effective}} · Measured rate: {{measured}}", "v3_priority_active": "Interface reserve active"});
 
 Object.assign(TRANSLATIONS.fr, {v3_storage_waiting: 'Le stockage répond lentement. Exploration toujours en cours…'});
 Object.assign(TRANSLATIONS.en, {v3_storage_waiting: 'Storage is responding slowly. Folder exploration is still running…'});
@@ -1552,14 +1554,15 @@ function setLanguage(lang) {
 
 // ---- Apply translations to DOM elements ----
 
-function applyTranslations() {
-  document.querySelectorAll("[data-i18n]").forEach(function(el) {
+function applyTranslations(scope = document) {
+  if (!scope.querySelectorAll) scope = document;
+  scope.querySelectorAll("[data-i18n]").forEach(function(el) {
     el.textContent = t(el.dataset.i18n);
   });
-  document.querySelectorAll("[data-i18n-placeholder]").forEach(function(el) {
+  scope.querySelectorAll("[data-i18n-placeholder]").forEach(function(el) {
     el.placeholder = t(el.dataset.i18nPlaceholder);
   });
-  document.querySelectorAll("[data-i18n-title]").forEach(function(el) {
+  scope.querySelectorAll("[data-i18n-title]").forEach(function(el) {
     el.title = t(el.dataset.i18nTitle);
   });
   // Update <html lang>

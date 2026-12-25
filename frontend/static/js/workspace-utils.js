@@ -82,6 +82,19 @@
   function computeQueueMetrics(downloads, torrents) {
     const activeDownloads = (downloads || []).filter(isActive);
     const activeTorrents = (torrents || []).filter(isActive);
+    const groups = new Map();
+    const group = item => JSON.stringify([item.package_id, item.engine, item.output_profile]);
+    for (const item of downloads || []) {
+      if (!item.package_id || number(item.size) <= 0) continue;
+      const key = group(item);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(number(item.size));
+    }
+    const estimates = new Map();
+    for (const [key, sizes] of groups) {
+      if (sizes.length >= 2) estimates.set(key, medianPositive(sizes));
+    }
+    let estimated = 0;
     let remaining = 0;
     let known = 0;
     let blocked = 0;
@@ -90,14 +103,18 @@
       if (size > 0) {
         known++;
         remaining += Math.max(0, size - number(item.downloaded));
+      } else if (item.package_id && estimates.has(group(item))) {
+        estimated++;
+        remaining += Math.max(0, estimates.get(group(item)) - number(item.downloaded));
       }
-      if (["paused", "error", "duplicate_pending"].includes(item.status)) blocked++;
+      if (["paused", "error", "duplicate_pending", "storage_wait"].includes(item.status)) blocked++;
     }
     blocked += activeTorrents.filter(item => ["error", "import_failed"].includes(item.status)).length;
     return {
       total: activeDownloads.length + activeTorrents.length,
       known,
       unknown: activeDownloads.length + activeTorrents.length - known,
+      ...(estimated ? {estimated} : {}),
       remaining,
       blocked,
     };
