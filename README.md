@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><strong>Install on Linux</strong></a> ·
+  <a href="docs/docker.md"><strong>Docker Compose</strong></a> · <a href="#install">Native Linux</a> ·
   <a href="https://vayaris.github.io/Download-Manager/">Documentation</a> ·
   <a href="#interface-tour">Screenshots</a> ·
   <a href="docs/changelog.md">What's new in v4</a> ·
@@ -113,6 +113,14 @@ The notification bell keeps up to 50 grouped events per browser. Browser notific
 
 ## Install
 
+### Docker Compose
+
+Run the web interface and aria2 together on Linux AMD64 or ARM64. Keep state in a private folder and store media separately. The default web port is bound to localhost.
+
+[Docker quick start and updates](docs/docker.md) · [Compose file](compose.yaml) · [Container checks](https://github.com/Vayaris/Download-Manager/actions/workflows/container.yml)
+
+### Native Linux
+
 Use a Debian or Ubuntu server with systemd, Git, Python 3.10 or newer and a writable destination. Review the [Linux installation guide](docs/install.md) and [installer](install.sh) before granting root access.
 
 ```bash
@@ -147,6 +155,8 @@ Most options are available in Settings. The server configuration lives in `/etc/
 [Configuration reference and service paths](docs/admin.md) · [Queue and duplicate handling](docs/downloads.md)
 
 ## Updates
+
+For Docker installations, use the [Compose upgrade instructions](docs/docker.md#updates-and-recovery). The following procedure applies to native installations.
 
 Back up the configuration, SQLite database and aria2 session before upgrading. A portable settings export can transfer preferences and favorites, but omits credentials and source URLs.
 

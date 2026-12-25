@@ -4,6 +4,7 @@ Run downloads on a Linux server, choose where each file lands and follow the ent
 
 ![Three files sharing a queue with two active transfers](images/queue.png)
 
+[Docker Compose](docker.md){ .md-button .md-button--primary }
 [Install on Linux](install.md){ .md-button .md-button--primary }
 [Explore the interface](gallery.md){ .md-button }
 

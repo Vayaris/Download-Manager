@@ -98,6 +98,8 @@ A portable settings export excludes credentials and source links. It can contain
 
 ## Updates
 
+Using Docker? Follow the [container upgrade procedure](docker.md#updates-and-recovery). The steps below apply to native installations.
+
 Use **Settings > Updates > Check for updates**. When a newer GitHub release is available, the interface shows its changelog, installs it, restarts Download Manager if required, and reloads the page.
 
 Updates run in an independent systemd unit. The requested GitHub tag and commit are verified, then a fresh release and Python environment are prepared before the short service interruption. Download Manager snapshots the configuration, SQLite database and service units before switching atomic links. If FastAPI or aria2 does not pass its health check, the previous links, database, configuration and units are restored automatically. The two previous runtimes and three most recent update backups are retained.

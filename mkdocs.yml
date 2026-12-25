@@ -19,7 +19,8 @@ extra_css: [brand.css]
 markdown_extensions: [attr_list, tables, pymdownx.superfences]
 nav:
   - Start here: index.md
-  - Linux installation: install.md
+  - Docker Compose: docker.md
+  - Native Linux installation: install.md
   - Interface tour: gallery.md
   - Downloads and storage: downloads.md
   - Media and integrations: integrations.md

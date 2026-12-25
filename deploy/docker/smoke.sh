@@ -21,7 +21,6 @@ curl -fsS "http://127.0.0.1:$DM_PORT/manifest.json" >/dev/null
 test -z "$("${dc[@]}" port download-manager 6800 2>/dev/null || true)"
 "${dc[@]}" exec -T download-manager python - <<'PY'
 import os, pathlib, yaml, json, time, urllib.request
-from urllib.error import HTTPError
 assert os.getuid() != 0
 cfg = yaml.safe_load(pathlib.Path("/config/config.yml").read_text())
 assert len(cfg["auth"]["jwt_secret"]) >= 32

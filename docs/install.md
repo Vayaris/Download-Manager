@@ -1,5 +1,7 @@
 # Linux installation
 
+For a container installation, follow the [Docker Compose guide](docker.md).
+
 ## Requirements
 
 - Ubuntu 20.04+ or Debian 11+
