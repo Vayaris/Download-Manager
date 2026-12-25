@@ -1,3 +1,4 @@
+import os
 import json
 import re
 import secrets
@@ -90,6 +91,7 @@ async def check_latest() -> dict:
     available = current_tuple is not None and latest["version_tuple"] > current_tuple
     return {
         "update_available": available,
+        "container": os.environ.get("DM_CONTAINER") == "1",
         "current": current,
         "latest": latest["version"],
         "latest_tag": latest["tag"],
@@ -108,6 +110,8 @@ def read_update_status() -> dict:
 
 
 async def start_latest_update() -> dict:
+    if os.environ.get("DM_CONTAINER") == "1":
+        raise UpdateError("Use Docker Compose to update this installation.", 409)
     current = get_current_version()
     current_tuple = parse_version_tag(current)
     try:
