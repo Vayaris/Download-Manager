@@ -149,7 +149,7 @@ mv "${RELEASE_STAGING}" "${RELEASE_DIR}"
 success "Release v${VERSION} prepared"
 
 # ---- Generate aria2 secret ----
-ARIA2_SECRET=$(tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c 32)
+ARIA2_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 
 # ---- Config file ----
 if [ -f "${CONFIG_DIR}/config.yml" ]; then

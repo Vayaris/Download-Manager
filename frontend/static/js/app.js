@@ -1495,23 +1495,32 @@ async function checkPendingDuplicateConflicts() {
   }
 }
 
-async function removeDownload(id) {
-  const item=downloadWorkspace.downloads.find(row=>row.id===id);
-  const size=item?.downloaded? " · "+fmtBytes(item.downloaded):"";
-  if (!await dmConfirm(duplicateText("Arrêter et supprimer ce téléchargement et ses fichiers partiels identifiés ?", "Stop and remove this download and its identified partial files?")+size,true)) return;
-  try { await API.del(`/api/downloads/${id}`); }
-  catch (e) { showToast(t("error_prefix") + e.message, "error"); }
+const pendingControls = new Set();
+async function runTransferControl(id, action) {
+  if (pendingControls.has(id)) return;
+  pendingControls.add(id);
+  try {
+    if (action === "remove") {
+      const item = downloadWorkspace.downloads.find(row => row.id === id);
+      const size = item?.downloaded ? " · " + fmtBytes(item.downloaded) : "";
+      if (!await dmConfirm(duplicateText("Arrêter et supprimer ce téléchargement et ses fichiers partiels identifiés ?",
+        "Stop and remove this download and its identified partial files?") + size, true)) return;
+      const result = await API.del(`/api/downloads/${id}`);
+      if (result?.cleanup_unconfirmed) showToast(duplicateText(
+        "Retiré de la file. Vérifiez le dossier, certains fichiers ont pu être conservés.",
+        "Removed from queue. Check the folder for any remaining files."), "warning");
+    } else {
+      await API.post(`/api/downloads/${id}/${action}`, {});
+    }
+  } catch (e) {
+    showToast(t("error_prefix") + e.message, "error");
+  } finally {
+    pendingControls.delete(id);
+  }
 }
-
-async function pauseDownload(id) {
-  try { await API.post(`/api/downloads/${id}/pause`, {}); }
-  catch (e) { showToast(t("error_prefix") + e.message, "error"); }
-}
-
-async function resumeDownload(id) {
-  try { await API.post(`/api/downloads/${id}/resume`, {}); }
-  catch (e) { showToast(t("error_prefix") + e.message, "error"); }
-}
+function removeDownload(id) { return runTransferControl(id, "remove"); }
+function pauseDownload(id) { return runTransferControl(id, "pause"); }
+function resumeDownload(id) { return runTransferControl(id, "resume"); }
 
 async function bulkAction(action) {
   try {

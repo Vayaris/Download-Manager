@@ -1,3 +1,4 @@
+from services.diagnostics import public_error
 import asyncio
 import time
 
@@ -97,7 +98,7 @@ async def diagnostics(request: Request, _=Depends(get_current_user)):
             "stopped": len(stopped or []),
         }
     except Exception as exc:
-        aria2_info = {"ok": False, "error": str(exc)[:200]}
+        aria2_info = {"ok": False, "error": public_error("diagnostics")}
 
     manager = getattr(request.app.state, "queue_manager", None)
     queue_info = (
@@ -134,7 +135,7 @@ async def check_update(_=Depends(get_current_user)):
         return {
             "update_available": False,
             "current": get_current_version(),
-            "message": str(exc),
+            "message": public_error("check_update"),
             "error": True,
         }
 
@@ -149,4 +150,4 @@ async def perform_update(_=Depends(get_current_user)):
     try:
         return await start_latest_update()
     except UpdateError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=public_error("perform_update"))

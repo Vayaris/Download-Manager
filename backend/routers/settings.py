@@ -1,3 +1,4 @@
+from services.diagnostics import public_error
 import asyncio
 import ipaddress
 import logging
@@ -327,7 +328,7 @@ async def upload_youtube_cookies(
         content = await file.read(1024 * 1024 + 1)
         return {"status": "saved", "cookies": save_cookies(content)}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=public_error("upload_youtube_cookies")) from exc
     finally:
         await file.close()
 
@@ -358,7 +359,7 @@ async def alldebrid_hosts(_=Depends(get_current_user)):
         available = sum(1 for host in hosts if host.get("status"))
         return {"hosts": hosts, "available": available, "total": len(hosts)}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=public_error("alldebrid_hosts"))
 
 
 @router.get("/media")
@@ -380,7 +381,7 @@ async def get_media_settings(_=Depends(get_current_user)):
         except Exception as e:
             data.update({
                 "connected": False,
-                "error": str(e)[:200],
+                "error": public_error("get_media_settings"),
                 "library_count": 0,
                 "libraries": [],
             })
@@ -458,7 +459,7 @@ async def test_media(_=Depends(get_current_user)):
         libraries = await service.libraries(url, token)
         return {"ok": True, "provider": provider, "server": info, "library_count": len(libraries)}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e)[:200])
+        raise HTTPException(status_code=502, detail=public_error("test_media"))
 
 
 @router.get("/media/libraries")
@@ -469,7 +470,7 @@ async def media_libraries(_=Depends(get_current_user)):
         libraries = await _media_service(provider).libraries(url, token)
         return {"provider": provider, "libraries": libraries, "total": len(libraries)}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e)[:200])
+        raise HTTPException(status_code=502, detail=public_error("media_libraries"))
 
 
 @router.get("/media/suggestions")
@@ -479,11 +480,11 @@ async def media_suggestions(_=Depends(get_current_user)):
         suggestions = await _service_media_refresh_suggestions(cfg)
         return {"suggestions": suggestions, "total": len(suggestions), "window_hours": 24}
     except MediaRefreshError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=public_error("media_suggestions"))
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e)[:200])
+        raise HTTPException(status_code=502, detail=public_error("media_suggestions"))
 
 
 @router.post("/media/libraries/{library_key}/refresh")
@@ -492,9 +493,9 @@ async def refresh_media_library(library_key: str, _=Depends(get_current_user)):
     try:
         return await refresh_library_from_config(cfg, library_key)
     except MediaRefreshError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=public_error("refresh_media_library"))
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e)[:200])
+        raise HTTPException(status_code=502, detail=public_error("refresh_media_library"))
 
 
 @router.post("/test-webhook")
@@ -535,7 +536,7 @@ async def test_webhook(_=Depends(get_current_user)):
             else:
                 return {"success": False, "message": f"HTTP error {resp.status_code}"}
     except Exception as e:
-        return {"success": False, "message": str(e)[:200]}
+        return {"success": False, "message": public_error("test_webhook")}
 
 
 @router.post("/check-signal")
@@ -559,7 +560,7 @@ async def check_signal(body: SignalCheckRequest, _=Depends(get_current_user)):
             else:
                 return {"running": False, "version": "", "message": f"HTTP {resp.status_code}"}
     except Exception as e:
-        return {"running": False, "version": "", "message": str(e)[:100]}
+        return {"running": False, "version": "", "message": public_error("check_signal")}
 
 
 @router.post("/deploy-signal")
@@ -596,7 +597,7 @@ async def deploy_signal(body: SignalDeployRequest, _=Depends(get_current_user)):
             )
             if apt.returncode != 0:
                 return {"success": False,
-                        "message": f"Docker install failed: {apt.stderr[:200]}",
+                        "message": public_error("signal_install"),
                         "action": None}
             # Start Docker daemon
             subprocess.run(["systemctl", "start", "docker"], capture_output=True, timeout=30)
@@ -627,14 +628,7 @@ async def deploy_signal(body: SignalDeployRequest, _=Depends(get_current_user)):
             capture_output=True, text=True, timeout=600,  # 10 min for slow connections
         )
         if pull.returncode != 0:
-            err = (pull.stderr or pull.stdout).strip()
-            error_lines = [l for l in err.splitlines() if not any(
-                kw in l for kw in ("Pulling from", "Pulling fs layer", "Pull complete",
-                                   "Waiting", "Verifying", "Download complete",
-                                   "Already exists", "Digest:", "Status:")
-            )]
-            msg = "\n".join(error_lines).strip() or err
-            return {"success": False, "message": f"Image pull failed: {msg[:400]}", "action": None}
+            return {"success": False, "message": public_error("signal_pull"), "action": None}
 
         # Create and start container with AppArmor disabled (works on restricted hosts)
         run = subprocess.run(
@@ -647,13 +641,13 @@ async def deploy_signal(body: SignalDeployRequest, _=Depends(get_current_user)):
             capture_output=True, text=True, timeout=30,
         )
         if run.returncode != 0:
-            return {"success": False, "message": run.stderr.strip()[:400], "action": None}
+            return {"success": False, "message": public_error("signal_start"), "action": None}
         return {"success": True, "message": "Container created and started", "action": "created"}
 
     except subprocess.TimeoutExpired:
         return {"success": False, "message": "Operation timed out — the image may still be downloading in the background. Wait a minute then click 'Check connection'.", "action": None}
     except Exception as e:
-        return {"success": False, "message": str(e)[:400], "action": None}
+        return {"success": False, "message": public_error("deploy_signal"), "action": None}
 
 
 @router.post("/signal-register")
@@ -679,14 +673,9 @@ async def signal_register(body: SignalRegisterRequest, _=Depends(get_current_use
             if resp.status_code in (200, 201, 204):
                 return {"success": True, "message": "Registration request sent — check your SMS"}
             else:
-                try:
-                    detail = resp.json()
-                    msg = detail.get("error", str(detail))[:200]
-                except Exception:
-                    msg = resp.text[:200]
-                return {"success": False, "message": f"HTTP {resp.status_code}: {msg}"}
+                return {"success": False, "message": public_error("signal_account")}
     except Exception as e:
-        return {"success": False, "message": str(e)[:200]}
+        return {"success": False, "message": public_error("signal_register")}
 
 
 @router.post("/signal-verify")
@@ -714,14 +703,9 @@ async def signal_verify(body: SignalVerifyRequest, _=Depends(get_current_user)):
                 update_config(lambda cfg: cfg.update({"signal_registered": True}))
                 return {"success": True, "message": "Number verified and registered"}
             else:
-                try:
-                    detail = resp.json()
-                    msg = detail.get("error", str(detail))[:200]
-                except Exception:
-                    msg = resp.text[:200]
-                return {"success": False, "message": f"HTTP {resp.status_code}: {msg}"}
+                return {"success": False, "message": public_error("signal_account")}
     except Exception as e:
-        return {"success": False, "message": str(e)[:200]}
+        return {"success": False, "message": public_error("signal_verify")}
 
 
 @router.post("/signal-reset")
@@ -747,7 +731,7 @@ async def signal_reset(body: SignalResetRequest, _=Depends(get_current_user)):
                 else:
                     steps.append(f"unregister returned HTTP {resp.status_code}")
         except Exception as e:
-            steps.append(f"unregister skipped ({str(e)[:80]})")
+            steps.append(public_error("signal_reset"))
 
     # ── 2. Clear local config ─────────────────────────────────────────────
     def clear_signal(cfg):
@@ -814,9 +798,9 @@ async def signal_test(_=Depends(get_current_user)):
             if resp.status_code < 400:
                 return {"success": True}
             else:
-                return {"success": False, "message": f"HTTP {resp.status_code}: {resp.text[:100]}"}
+                return {"success": False, "message": public_error("signal_test")}
     except Exception as e:
-        return {"success": False, "message": str(e)[:200]}
+        return {"success": False, "message": public_error("signal_test")}
 
 
 async def _disk_usage_with_timeout(path: str) -> tuple[int, int, int, float]:

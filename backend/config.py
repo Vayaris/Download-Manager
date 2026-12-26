@@ -38,7 +38,7 @@ DEFAULT_CONFIG = {
     },
     "aria2": {
         "rpc_port": 6800,
-        "rpc_secret": "download-manager-secret"
+        "rpc_secret": ""
     },
     "webhooks": {
         "enabled": False,
@@ -121,8 +121,14 @@ def _load_unlocked() -> dict:
     cfg = _deep_merge(copy.deepcopy(DEFAULT_CONFIG), loaded)
     if mtime_ns is None:
         cfg["downloads"].update(priority_interface_enabled=True, priority_decided=True)
+    dirty = False
+    if not cfg["aria2"].get("rpc_secret") or cfg["aria2"]["rpc_secret"] == "download-manager-secret":
+        cfg["aria2"]["rpc_secret"] = secrets.token_hex(32)
+        dirty = True
     if not cfg["auth"].get("jwt_secret"):
         cfg["auth"]["jwt_secret"] = secrets.token_hex(32)
+        dirty = True
+    if dirty:
         _write_unlocked(cfg)
     else:
         _CONFIG_CACHE = copy.deepcopy(cfg)

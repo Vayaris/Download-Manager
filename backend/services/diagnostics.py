@@ -96,3 +96,11 @@ async def clear_events():
         await db.commit()
     finally:
         await db.close()
+
+
+def public_error(operation: str) -> str:
+    """Only expose a stable operation label and a correlation ID."""
+    import secrets
+    reference = secrets.token_hex(4)
+    record_event_nowait("api", operation, reference)
+    return f"DM_SERVICE:{operation}:{reference}"

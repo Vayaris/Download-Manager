@@ -594,5 +594,5 @@ async def clear_history(_=Depends(get_current_user)):
 
 @router.delete("/{download_id}")
 async def remove_download(download_id: str, request: Request, _=Depends(get_current_user)):
-    await _qm(request).remove_download(download_id)
-    return {"status": "removed"}
+    retained = await _qm(request).remove_download(download_id)
+    return {"status": "removed", "cleanup_unconfirmed": bool(retained)}

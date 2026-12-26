@@ -24,6 +24,9 @@ if ! command -v aria2c >/dev/null 2>&1; then
     exit 1
 fi
 
+# Migrate legacy credentials before either service connects.
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DM_CONFIG="$CONFIG_FILE" PYTHONPATH="$APP_DIR/backend" "$VENV_PYTHON" -c 'from config import get_config; get_config()'
 readarray -t SETTINGS < <("${VENV_PYTHON}" - "${CONFIG_FILE}" <<'PY'
 import sys
 import yaml
@@ -33,14 +36,14 @@ with open(sys.argv[1], encoding="utf-8") as handle:
 aria2 = config.get("aria2", {})
 downloads = config.get("downloads", {})
 print(int(aria2.get("rpc_port", 6800)))
-print(str(aria2.get("rpc_secret", "download-manager-secret")))
+print(str(aria2["rpc_secret"]))
 print(str(downloads.get("default_destination", "/opt/download-manager/downloads")))
 print(max(0, int(downloads.get("speed_limit", 0) or 0)) * 1024 * 1024)
 PY
 )
 
 ARIA2_PORT="${SETTINGS[0]:-6800}"
-ARIA2_SECRET="${SETTINGS[1]:-download-manager-secret}"
+ARIA2_SECRET="${SETTINGS[1]:?Missing aria2 RPC credential}"
 DL_DIR="${SETTINGS[2]:-/opt/download-manager/downloads}"
 ARIA2_LIMIT="${SETTINGS[3]:-0}"
 

@@ -23,6 +23,8 @@ from services import queue_manager, torrent_tracker, webhook
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, payload):
         self.payload = payload
 

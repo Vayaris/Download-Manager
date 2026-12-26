@@ -68,12 +68,28 @@ def storage_issue(item, config, reservations=None, active=False):
     return None
 
 
-def cleanup_partial(row, status, config):
+def partial_identity(status):
+    from services.queue_utils import aria2_file_path
+    path = aria2_file_path(status)
+    if not path or len(status.get("files", [])) != 1:
+        return None
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        info = path.stat()
+        return (path.resolve(), info.st_dev, info.st_ino)
+    except OSError:
+        return None
+
+
+def cleanup_partial(row, status, config, expected=None):
     from services.queue_utils import aria2_file_path
     path = aria2_file_path(status)
     if not path or len(status.get("files", [])) != 1 or status.get("status") != "removed":
         return False
     if row["status"] == "complete" or int(status.get("completedLength",0)) >= int(status.get("totalLength",0)):
+        return False
+    if expected is not None and partial_identity(status) != expected:
         return False
     control = Path(str(path) + ".aria2")
     if path.parent.resolve() != Path(row["destination"]).resolve():

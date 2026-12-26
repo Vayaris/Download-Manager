@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.0.1](https://github.com/Vayaris/Download-Manager/releases/tag/v4.0.1)
+
+### Download controls
+
+- Pause and remove active aria2 downloads more reliably. Download Manager now checks the engine state before reporting success and ignores duplicate clicks while an action is pending.
+- Handle paused transfers that disappear from aria2 immediately after removal. If the engine has already forgotten a task, remove the stale queue entry and leave its files untouched.
+- Verify file identity before cleaning up partial downloads. Keep completed files and report when cleanup cannot be confirmed.
+
+### Security and maintenance
+
+- Check AllDebrid links against the parsed hostname.
+- Generate a unique aria2 RPC secret when a legacy default or missing value is detected.
+- Return a short diagnostic reference instead of exposing internal error details in service and settings responses.
+- Pin GitHub Actions dependencies to specific commits and add regression tests for download controls and error handling.
+
 ## [4.0.0](https://github.com/Vayaris/Download-Manager/releases/tag/v4.0.0)
 
 ### Queue and recovery

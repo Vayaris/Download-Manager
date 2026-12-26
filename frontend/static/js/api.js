@@ -43,6 +43,21 @@ function getAuthToken() {
 
 // ---- API fetch helper ----
 
+function userFacingError(value) {
+  if (typeof value !== "string") return value;
+  const fr = typeof getLang === "function" && getLang() === "fr";
+  const messages = {
+    DM_PAUSE_PENDING: ["Pause not confirmed. Check the transfer.", "Pause non confirmée. Vérifiez le transfert."],
+    DM_STOP_PENDING: ["Stop not confirmed. Check the transfer before retrying.", "Arrêt non confirmé. Vérifiez le transfert avant de réessayer."],
+    DM_CLEANUP_FAILED: ["Stopped. Check folder permissions before retrying cleanup.", "Transfert arrêté. Vérifiez les droits du dossier avant de réessayer le nettoyage."],
+    DM_RESUME_PENDING: ["Resume not confirmed. Check the engine.", "Reprise non confirmée. Vérifiez le moteur."]
+  };
+  if (Object.hasOwn(messages, value)) return messages[value][fr ? 1 : 0];
+  const ref = /^DM_SERVICE:[a-z_0-9]+:([a-f0-9]{8})$/.exec(value);
+  if (!ref) return value;
+  return (fr ? "Opération impossible. Voir les diagnostics, réf. " : "Operation failed. See diagnostics, reference ") + ref[1];
+}
+
 const apiFetch = {
   token: "",
 
@@ -76,9 +91,15 @@ const apiFetch = {
       } catch {}
       // Truncate very long messages (e.g. magnet URIs echoed back)
       if (msg.length > 200) msg = msg.slice(0, 197) + "…";
-      throw new Error(msg);
+      throw new Error(userFacingError(msg));
     }
-    return r.json();
+    const result = await r.json();
+    if (result && typeof result === "object") {
+      for (const key of ["error", "message", "detail"]) {
+        if (typeof result[key] === "string") result[key] = userFacingError(result[key]);
+      }
+    }
+    return result;
   },
 
   async get(url) {

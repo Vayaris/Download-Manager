@@ -214,11 +214,13 @@ def _runtime_port_and_secret() -> tuple[int, str]:
     config = yaml.safe_load(CONFIG_FILE.read_text()) or {}
     return (
         int(config.get("server", {}).get("port", 40320)),
-        str(config.get("aria2", {}).get("rpc_secret", "download-manager-secret")),
+        str(config.get("aria2", {}).get("rpc_secret") or ""),
     )
 
 
 def _aria2_healthy(port: int, secret: str) -> bool:
+    if not secret:
+        return False
     payload = json.dumps({
         "jsonrpc": "2.0", "id": "health", "method": "aria2.getVersion",
         "params": [f"token:{secret}"],

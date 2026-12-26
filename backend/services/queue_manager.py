@@ -35,7 +35,7 @@ from services.queue_utils import (
 )
 from services.queue_snapshot import load_queue_revision, load_queue_snapshot
 from services.torrent_tracker import check_torrents
-from services.recovery import available_name, storage_issue, cleanup_partial, content_identity
+from services.recovery import partial_identity, available_name, storage_issue, cleanup_partial, content_identity
 
 
 class QueueManager:
@@ -49,6 +49,7 @@ class QueueManager:
         self._last_torrent_check = 0
         self._snapshot = {"revision": 0, "downloads": [], "packages": [], "torrents": []}
         self._snapshot_db_revision = -1
+        self._control_lock = asyncio.Lock()
         self._snapshot_lock = asyncio.Lock()
         self._media_auto_refresh_pending = False
         self._media_auto_refresh_running = False
@@ -496,6 +497,11 @@ class QueueManager:
             await interface_priority.apply()
         except Exception as exc:
             self._record_error("speed_limit", exc)
+        async with self._control_lock:
+            await self._sync_transfers()
+        await self._publish_updates()
+
+    async def _sync_transfers(self):
         config = get_config()
         max_concurrent = config["downloads"]["simultaneous"]
         now = datetime.now(timezone.utc).isoformat()
@@ -813,6 +819,8 @@ class QueueManager:
             except Exception as exc:
                 self._record_error("aria2_cleanup", exc)
 
+    async def _publish_updates(self):
+        now = datetime.now(timezone.utc).isoformat()
         now_ts = time.time()
         if now_ts - self._last_torrent_check >= 5:
             self._last_torrent_check = now_ts
@@ -1287,7 +1295,81 @@ class QueueManager:
         ids = await self.add_downloads(links, destination)
         return {"package_id": None, "download_ids": ids}
 
+    @staticmethod
+    async def _confirm_pause(gid):
+        state = await aria2.tell_status(gid)
+        if state.get("status") == "paused":
+            return
+        await aria2.pause(gid)
+        for _ in range(24):
+            await asyncio.sleep(.2)
+            state = await aria2.tell_status(gid)
+            if state.get("status") == "paused":
+                return
+            if state.get("status") in ("complete", "removed", "error"):
+                break
+        raise RuntimeError("Pause not confirmed")
+
+    async def _stop_transfer(self, row):
+        from fastapi import HTTPException
+        gid = row["aria2_gid"]
+        try:
+            before = await aria2.tell_status(gid)
+        except Exception as exc:
+            if _is_missing_aria2_gid_error(exc):
+                # No proof of ownership. Remove only the stale queue entry.
+                return False
+            raise
+        state = before.get("status")
+        if state in ("complete", "error", "removed"):
+            await aria2.remove_result(gid)
+            return state == "complete"
+        if state not in ("active", "waiting", "paused"):
+            raise RuntimeError("Unknown engine state")
+        identity = await asyncio.to_thread(partial_identity, before)
+        if await aria2._call("aria2.remove", [gid]) != gid:
+            raise RuntimeError("Unexpected removal acknowledgement")
+        # Keep a stopped item out of automatic retries if confirmation or cleanup fails.
+        async with db_session() as db:
+            await db.execute(
+                "UPDATE downloads SET status='paused' WHERE id=? AND aria2_gid=?",
+                (row["id"], gid),
+            )
+            await db.commit()
+        for _ in range(25):
+            await asyncio.sleep(.2)
+            try:
+                after = await aria2.tell_status(gid)
+            except Exception as exc:
+                if not _is_missing_aria2_gid_error(exc):
+                    raise
+                # A paused job can disappear without a stopped-result record.
+                after = dict(before, status="removed")
+            if after.get("status") in ("removed", "complete", "error"):
+                break
+        else:
+            raise RuntimeError("Still active")
+        cleaned = after["status"] != "removed"
+        if after["status"] == "removed" and identity:
+            async with db_session() as db:
+                other = await (await db.execute(
+                    "SELECT 1 FROM downloads WHERE id!=? AND (aria2_gid=? OR (destination=? AND name=?))",
+                    (row["id"], gid, row["destination"], identity[0].name))).fetchone()
+            if other is None:
+                try:
+                    cleaned = await asyncio.to_thread(
+                        cleanup_partial, dict(row), after, get_config(), identity
+                    )
+                except OSError as exc:
+                    raise HTTPException(409, "DM_CLEANUP_FAILED") from exc
+        await aria2.remove_result(gid)
+        return cleaned
+
     async def pause_download(self, download_id: str):
+        async with self._control_lock:
+            return await self._pause_download(download_id)
+
+    async def _pause_download(self, download_id: str):
         async with db_session(row_factory=True) as db:
             row = await (await db.execute(
                 "SELECT aria2_gid, status, engine FROM downloads WHERE id = ?", (download_id,)
@@ -1297,12 +1379,13 @@ class QueueManager:
             raise HTTPException(409, "Submission in progress. Try again shortly.")
         if row and row["engine"] == "youtube":
             await self.youtube_downloads.cancel(download_id)
-        elif row and row["status"] == "downloading" and row["aria2_gid"]:
+        elif row and row["status"] in ("pending", "downloading") and row["aria2_gid"]:
             self._stall_checks.pop(download_id,None)
             try:
-                await aria2.pause(row["aria2_gid"])
-            except Exception:
-                pass
+                await self._confirm_pause(row["aria2_gid"])
+            except Exception as exc:
+                from fastapi import HTTPException
+                raise HTTPException(409, "DM_PAUSE_PENDING") from exc
         async with db_session() as db:
             now = datetime.now(timezone.utc).isoformat()
             await db.execute(
@@ -1313,6 +1396,10 @@ class QueueManager:
             await db.commit()
 
     async def resume_download(self, download_id: str):
+        async with self._control_lock:
+            return await self._resume_download(download_id)
+
+    async def _resume_download(self, download_id: str):
         async with db_session(row_factory=True) as db:
             row = await (await db.execute(
                 "SELECT * FROM downloads WHERE id = ?", (download_id,)
@@ -1334,7 +1421,8 @@ class QueueManager:
                 new_status = "downloading"
             except Exception as exc:
                 if not _is_missing_aria2_gid_error(exc):
-                    raise
+                    from fastapi import HTTPException
+                    raise HTTPException(409, "DM_RESUME_PENDING") from exc
                 clear_gid = True
 
         async with db_session() as db:
@@ -1356,6 +1444,11 @@ class QueueManager:
             await db.commit()
 
     async def remove_download(self, download_id: str):
+        async with self._control_lock:
+            return await self._remove_download(download_id)
+
+    async def _remove_download(self, download_id: str):
+        retained = False
         async with db_session(row_factory=True) as db:
             row = await (await db.execute(
                 "SELECT * FROM downloads WHERE id = ?", (download_id,)
@@ -1376,28 +1469,18 @@ class QueueManager:
                             pass
         elif row and row["aria2_gid"]:
             from fastapi import HTTPException
-            gid = row["aria2_gid"]
             try:
-                before = await aria2.tell_status(gid)
-                if before.get("status") not in ("complete", "removed", "error"):
-                    await aria2._call("aria2.remove", [gid])
-                    for _ in range(12):
-                        await asyncio.sleep(.2)
-                        after = await aria2.tell_status(gid)
-                        if after.get("status") in ("removed", "complete", "error"):
-                            break
-                    else:
-                        raise RuntimeError("Still active")
-                    if after["status"] == "removed":
-                        await asyncio.to_thread(cleanup_partial, dict(row), after, get_config())
-                await aria2.remove_result(gid)
+                retained = await self._stop_transfer(row) is False
+            except HTTPException:
+                raise
             except Exception as exc:
-                if not _is_missing_aria2_gid_error(exc):
-                    raise HTTPException(409, "Stop or cleanup not confirmed. Retry.") from exc
+                raise HTTPException(409, "DM_STOP_PENDING") from exc
+            self._stall_checks.pop(download_id, None)
         async with db_session() as db:
             self._storage_next = 0
             await db.execute("DELETE FROM downloads WHERE id = ?", (download_id,))
             await db.commit()
+        return retained
 
     async def pause_all(self):
         async with db_session(row_factory=True) as db:
@@ -1459,6 +1542,5 @@ class QueueManager:
         for row in rows:
             await self.remove_download(row["id"])
         async with db_session() as db:
-            await db.execute("DELETE FROM downloads WHERE package_id = ?", (package_id,))
-            await db.execute("DELETE FROM packages WHERE id = ?", (package_id,))
+            await db.execute("DELETE FROM packages WHERE id = ? AND NOT EXISTS (SELECT 1 FROM downloads WHERE package_id=?)", (package_id, package_id))
             await db.commit()

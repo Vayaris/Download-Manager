@@ -1,4 +1,4 @@
-const CACHE_NAME = "dm-v4.0.0-brand2";
+const CACHE_NAME = "dm-v4.0.1";
 const PRECACHE = [
   "/static/js/feedback.js", "/static/css/feedback.css",
   "/",
@@ -10,7 +10,7 @@ const PRECACHE = [
   "/static/css/style-modern.css",
   "/static/css/style-v3.css",
   "/static/js/appearance-bootstrap.js",
-  "/static/js/navigation.js?v=1", "/static/js/app.js?v=54",
+  "/static/js/navigation.js?v=1", "/static/js/app.js?v=55",
   "/static/js/youtube.js",
   "/static/js/websocket.js",
   "/static/js/theme.js",

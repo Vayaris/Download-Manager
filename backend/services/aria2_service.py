@@ -63,6 +63,15 @@ class Aria2Service:
             "params": [f"token:{self._get_secret()}"] + params,
         }
         resp = await self._get_client().post(self._get_url(), json=payload)
+        # aria2 also returns structured JSON-RPC errors with HTTP 400.
+        if resp.status_code == 400:
+            try:
+                body = resp.json()
+            except ValueError:
+                body = None
+            if (isinstance(body, dict) and body.get("id") == payload["id"]
+                    and isinstance(body.get("error"), dict)):
+                raise self._rpc_error(body)
         resp.raise_for_status()
         data = resp.json()
         if "error" in data:
@@ -86,8 +95,11 @@ class Aria2Service:
                 "params": [f"token:{secret}", gid],
             })
         response = await self._get_client().post(self._get_url(), json=requests)
-        response.raise_for_status()
+        if response.status_code != 400:
+            response.raise_for_status()
         payload = response.json()
+        if response.status_code == 400 and not isinstance(payload, list):
+            response.raise_for_status()
         if not isinstance(payload, list):
             raise Aria2RpcError("aria2 returned an invalid batch response")
         results: Dict[str, Any] = {}

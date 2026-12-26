@@ -298,11 +298,18 @@ class AllDebridService:
             return url
 
         # Already-debrided links from AllDebrid CDN — use directly
-        if "debrid.it/" in url or "debrid.link/" in url:
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if parsed.scheme not in ("https", "http") or not host or parsed.username is not None:
+            raise ValueError("Invalid download URL")
+
+        def belongs_to(domain):
+            return host == domain or host.endswith("." + domain)
+
+        if belongs_to("debrid.it") or belongs_to("debrid.link"):
             return url
 
         # Skip unrestricting for direct download URLs (no debrid needed)
-        host = urlparse(url).hostname or ""
         direct_hosts = (".cdn.", "download.", "dl.", "files.", "media.")
         if any(host.startswith(p.lstrip(".")) or p in host for p in direct_hosts):
             if url.split("?")[0].rsplit(".", 1)[-1].lower() in (
@@ -317,7 +324,7 @@ class AllDebridService:
             return direct or url
         except AllDebridError as exc:
             # Unsupported ordinary URLs can still be genuine direct downloads.
-            if stream_url or "alldebrid.com/" in url or exc.code not in {"LINK_HOST_NOT_SUPPORTED", "LINK_NOT_SUPPORTED"}:
+            if stream_url or belongs_to("alldebrid.com") or exc.code not in {"LINK_HOST_NOT_SUPPORTED", "LINK_NOT_SUPPORTED"}:
                 raise
             return url
 
